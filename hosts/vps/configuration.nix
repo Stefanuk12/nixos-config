@@ -54,6 +54,14 @@ in
     settings.MaxAuthTries = 3;
     settings.ClientAliveInterval = 300;
     settings.ClientAliveCountMax = 2;
+    # Post-quantum only: ML-DSA keys for logins and the host, ML-KEM/sntrup key exchange.
+    settings.PubkeyAcceptedAlgorithms = "ssh-mldsa44-ed25519,ssh-mldsa44-ed25519-cert";
+    settings.HostKeyAlgorithms = "ssh-mldsa44-ed25519,ssh-mldsa44-ed25519-cert";
+    settings.KexAlgorithms = [
+      "mlkem768x25519-sha256"
+      "sntrup761x25519-sha512"
+      "sntrup761x25519-sha512@openssh.com"
+    ];
   };
 
   users.mutableUsers = false;
@@ -65,8 +73,7 @@ in
       "libvirtd"
     ];
     openssh.authorizedKeys.keys = [
-      systemSettings.sshKeys."stefan@home"
-      systemSettings.sshKeys."stefan@windows-pc"
+      systemSettings.sshKeys."stefan@home-pq"
     ];
   };
 
