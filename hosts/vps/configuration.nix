@@ -62,6 +62,13 @@ in
       "sntrup761x25519-sha512"
       "sntrup761x25519-sha512@openssh.com"
     ];
+    # The Oracle server only accepts SSH from here, so this is the post-quantum hop to it
+    # (ProxyJump). Forwarding stays off for everyone else and goes nowhere else.
+    extraConfig = ''
+      Match User stefan
+        AllowTcpForwarding local
+        PermitOpen 143.47.239.197:22
+    '';
   };
 
   users.mutableUsers = false;
