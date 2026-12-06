@@ -2,8 +2,7 @@
 # Hand the dGPU to VFIO for the passthrough VMs. Reverse with dgpu-enable, confirm with hows-my-gpu.
 set -e
 
-# The VGA/3D/Display controller bound to a GPU or vfio driver, i.e. not the amdgpu iGPU.
-# Bus-agnostic, so a GPU swap needs no edits.
+# The display controller bound to a dGPU or vfio driver, i.e. not the amdgpu iGPU.
 gpu_addr=$(lspci -Dnnk | awk '
   /VGA compatible controller|3D controller|Display controller/ { addr=$1 }
   /Kernel driver in use: (vfio-pci|nvidia|nouveau)/ { print addr; exit }')
@@ -19,18 +18,15 @@ aud_node="pci_$(printf '%s' "$gpu_addr" | sed 's/\.[0-9]*$//' | tr ':.' '__')_1"
 
 echo "Detaching $gpu_addr  ($gpu_node + $aud_node)"
 
-# Unbinding while nvidia_drm still owns the DRM node sends the remove through nvidia's
-# console-restore path, which NULL-derefs in nv_audio_dynamic_power and kills the caller
-# inside device_release_driver_internal, still holding the device lock. The GPU is then
-# wedged until reboot, so refuse rather than let rmmod fail quietly.
+# Unbinding while nvidia_drm still owns the DRM node NULL-derefs in nv_audio_dynamic_power under the
+# device lock, wedging the GPU until reboot, so refuse rather than let rmmod fail quietly.
 sudo rmmod nvidia_drm nvidia_modeset nvidia_uvm 2>/dev/null || true
 
 if lsmod | grep -qE '^nvidia_(drm|modeset)'; then
   echo "dgpu-disable: nvidia_drm/nvidia_modeset are still loaded; detaching now would oops the" >&2
   echo "kernel and wedge the GPU until reboot." >&2
 
-  # A stale client normally sits on nvidia_drm's own DRM nodes rather than /dev/nvidia*, so take
-  # the list from the GPU's sysfs. fuser needs root to see holders outside this session.
+  # Stale clients usually hold the DRM nodes, not /dev/nvidia*; fuser needs root to see them all.
   nodes=""
   for n in /dev/nvidia[0-9]* /dev/nvidiactl /sys/bus/pci/devices/"$gpu_addr"/drm/*; do
     case "$n" in */drm/*) n="/dev/dri/$(basename "$n")" ;; esac

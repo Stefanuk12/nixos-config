@@ -1,8 +1,7 @@
 { rustPlatform, pkg-config, openssl, systemd, libusb1, hidapi }:
 
 let
-  # fetchGit runs at eval time, so cargoLock.lockFile can read Cargo.lock straight from the fetched
-  # tree — nothing to commit, no cargoHash to maintain, and a PR bump is just `rev`.
+  # fetchGit at eval time lets cargoLock read Cargo.lock from the tree: a PR bump is just `rev`.
   src = builtins.fetchGit {
     url = "https://github.com/doy/rbw";
     ref = "refs/pull/334/head";
@@ -18,7 +17,7 @@ rustPlatform.buildRustPackage {
 
   buildFeatures = [ "webauthn" ];
 
-  # fido-hid-rs builds a bindgen wrapper -> needs libclang, provided by bindgenHook.
+  # bindgenHook: fido-hid-rs needs libclang.
   nativeBuildInputs = [ pkg-config rustPlatform.bindgenHook ];
   buildInputs = [ openssl systemd libusb1 hidapi ];
 

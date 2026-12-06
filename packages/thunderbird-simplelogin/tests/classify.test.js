@@ -1,4 +1,3 @@
-// lib/classify.js against a synthetic account.
 const fs = require("fs");
 const path = process.env.CLASSIFY_JS ?? require("path").join(__dirname, "..", "src", "lib", "classify.js");
 (0, eval)(fs.readFileSync(path, "utf8"));

@@ -1,6 +1,6 @@
 { pkgs, ... }:
 
 {
-  # Pairs with Sunshine in the macOS VM — slirp user-mode net needs hostfwd rules to reach it.
+  # Sunshine in the macOS VM is reached through slirp hostfwd rules.
   home.packages = [ pkgs.moonlight-qt ];
 }

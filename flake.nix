@@ -2,10 +2,9 @@
   description = "yo mother";
 
   inputs = {
-    # nixpkgs is deliberately left undeclared; it resolves through the flake registry.
+    # nixpkgs is left undeclared; it resolves through the flake registry.
     nixos-hardware.url = "github:nixos/nixos-hardware/master";
 
-    # Desktop shell: bar, launcher, notifications, OSD, lock screen, wallpaper.
     noctalia.url = "github:noctalia-dev/noctalia";
     noctalia.inputs.nixpkgs.follows = "nixpkgs";
     noctalia-greeter.url = "github:noctalia-dev/noctalia-greeter";
@@ -22,48 +21,47 @@
     nix-colors.url = "github:misterio77/nix-colors";
 
     nixos-facter-modules.url = "github:numtide/nixos-facter-modules";
-    # Local working tree for testing (was github:Stefanuk12/BarelyMetal/update)
+    # Local checkout for testing; upstream is github:Stefanuk12/BarelyMetal/update
     barely-metal.url = "path:/home/stefan/Documents/Backup/GitHub/BarelyMetal";
     barely-metal.inputs.nixpkgs.follows = "nixpkgs";
-    nixvirt.url = "github:Stefanuk12/NixVirt/patch-pulseaudio";
+    nixvirt.url = "github:AshleyYakeley/NixVirt";
     nixvirt.inputs.nixpkgs.follows = "nixpkgs";
     osx-kvm.url = "./packages/osx-kvm";
     osx-kvm.inputs.nixpkgs.follows = "nixpkgs";
 
+    # Root has no GitHub key, so rb-home evaluates as stefan (--sudo) to fetch this.
+    private.url = "git+ssh://git@github.com/Stefanuk12/private-nixos-config";
+
     lanzaboote.url = "github:nix-community/lanzaboote/v1.1.0";
     lanzaboote.inputs.nixpkgs.follows = "nixpkgs";
 
-    # For VPS - Minecraft server
     nix-minecraft.url = "github:Infinidoge/nix-minecraft";
     nix-minecraft.inputs.nixpkgs.follows = "nixpkgs";
 
-    # PIA WireGuard tunnel inside a netns + per-app confinement helpers
     pia-confinement.url = "./packages/pia-confinement";
     pia-confinement.inputs.nixpkgs.follows = "nixpkgs";
 
-    # rbw-based "fetch a Bitwarden entry to a tmpfs file" systemd module
     rbw-fetch.url = "./packages/rbw-fetch";
     rbw-fetch.inputs.nixpkgs.follows = "nixpkgs";
 
-    # Not in nixpkgs yet (PR pending); packaged from the upstream .deb.
+    # Not in nixpkgs yet (PR pending).
     helium.url = "github:oxcl/nix-flake-helium-browser";
     helium.inputs.nixpkgs.follows = "nixpkgs";
 
-    # Fork that serves Proton's CAPTCHA on a local page so a flagged login can be finished in a
-    # browser (stock hydroxide just errors out on 9001). Built by the overlay below.
+    # Fork that serves Proton's CAPTCHA locally; stock hydroxide just errors out on 9001.
     hydroxide-jahroots = {
       url = "github:Jahroots/hydroxide/60a7c7e846afcf49743ae28afd6692d82a3db8fc";
       flake = false;
     };
 
-    # Builds a Comfy-themed Spotify; spicetify itself can't patch a read-only store path.
+    # spicetify itself can't patch a read-only store path.
     spicetify-nix.url = "github:Gerg-L/spicetify-nix";
     spicetify-nix.inputs.nixpkgs.follows = "nixpkgs";
 
     nix-flatpak.url = "github:gmodena/nix-flatpak/?ref=latest";
     ancs4linux.url = "./packages/ancs4linux";
     ancs4linux.inputs.nixpkgs.follows = "nixpkgs";
-    claude-desktop.url = "github:aaddrick/claude-desktop-debian/89208a596a3e876a74f865fb5267996f666f4a09";
+    claude-desktop.url = "github:aaddrick/claude-desktop-debian/f043c9bf406bfcb0133367eaa555a0ec6c54ad14";
     winapps.url = "github:winapps-org/winapps";
     winapps.inputs.nixpkgs.follows = "nixpkgs";
 
@@ -75,14 +73,10 @@
     steam-launch-options.inputs.nixpkgs.follows = "nixpkgs";
     osu-collect.url = "./packages/osu-collect";
     osu-collect.inputs.nixpkgs.follows = "nixpkgs";
-    # PSVR2 on SteamVR: Ignition hosts the Windows driver in Proton, PSVR2Toolkit wraps it, plus
-    # the SteamVRLinuxFixes layer, play-area app, firmware updater and xr-hardware udev rules.
     psvr2-toolkit.url = "./packages/psvr2-toolkit";
     psvr2-toolkit.inputs.nixpkgs.follows = "nixpkgs";
-    # steamclient.so hook: family-share lock bypass, DLC unlocking, etc. Not in nixpkgs.
     sls-steam.url = "github:AceSLS/SLSsteam";
     sls-steam.inputs.nixpkgs.follows = "nixpkgs";
-    # Patches the Jackbox Megapicker for multi-directory game installs + ASAR integrity bypass.
     jackbox-megapicker-patcher.url = "github:Stefanuk12/jackbox_megapicker_patcher";
     jackbox-megapicker-patcher.inputs.nixpkgs.follows = "nixpkgs";
   };
@@ -116,13 +110,10 @@
       homeOverlays = [
         inputs.noctalia.overlays.default
         inputs.helium.overlays.default
-        # Ungoogled strips Chrome's page translation, and helium's native translate (0.13.4.1) is
-        # macOS-only, so load an extension instead. Baked into the package rather than set only via
-        # programs.helium.flags, because that override would fork the store path away from the one
-        # the hyprland exec-once launcher and the .desktop entry resolve. The module re-overrides
-        # `flags`, so the same list is repeated in user/home/app/browser/helium.nix; both must match.
-        # --load-extension was only removed from Chrome-branded builds (137+), not unbranded
-        # chromium; check that first if the extension ever stops appearing.
+        # Helium's native translate (0.13.4.1) is macOS-only; drop once it reaches Linux. Baked in
+        # so exec-once and the .desktop entry resolve the same store path; the flags must match
+        # user/home/app/browser/helium.nix. Chrome-branded 137+ removed --load-extension, unbranded
+        # chromium didn't; check that first if the extension stops appearing.
         (final: prev: {
           helium-autotranslate = final.callPackage ./packages/helium-autotranslate { };
           helium = prev.helium.override {
@@ -139,31 +130,19 @@
         (final: _prev: {
           nuvio = final.callPackage ./packages/nuvio { };
         })
-        # nixpkgs monado (25.1.0) has no psvr2 driver at all; drop once one lands there with
-        # working Sense controllers.
+        # nixpkgs monado (25.1.0) has no psvr2 driver; drop once one lands with working Sense controllers.
         (final: _prev: {
           monado-psvr2 = final.callPackage ./packages/monado-psvr2 { };
         })
-        # xdph never closes the linux-dmabuf format-table fd, so screen sharing dies with EMFILE
-        # after about a day of uptime. Drop once the fix lands upstream; still missing in 1.4.1.
+        # xdph leaks the dmabuf format-table fd, so screen sharing hits EMFILE after ~a day.
+        # Drop once fixed upstream; still missing in 1.5.0.
         (final: prev: {
           xdg-desktop-portal-hyprland = prev.xdg-desktop-portal-hyprland.overrideAttrs (old: {
             patches = (old.patches or [ ]) ++ [ ./packages/xdph-format-table-fd.patch ];
           });
         })
-        # FL Studio 26.1.4+ signs its binaries with non-DER-ordered authenticated attributes;
-        # crypt32 re-sorted them before hashing, so the self-check failed with
-        # TRUST_E_CERT_SIGNATURE. Wine MR !11824 (bug 60273); drop once it ships in nixpkgs' wine.
-        (final: prev: {
-          wineWow64Packages = prev.wineWow64Packages // {
-            staging = prev.wineWow64Packages.staging.overrideAttrs (old: {
-              patches = (old.patches or [ ]) ++ [ ./packages/wine-crypt32-signed-attr-order.patch ];
-            });
-          };
-        })
-        # qtmultimedia reads pa_context_get_state() off a null context once PulseAudio drops the
-        # connection, so libpulse's assert aborts the host app (Dolphin's media preview). Drop once
-        # the null guard lands upstream; still missing in 6.12.0.
+        # qtmultimedia uses a null pa_context after PulseAudio disconnects, aborting Dolphin's media
+        # preview. Drop once the null guard lands upstream; still missing in 6.12.0.
         # Not pkgs.qt6: overrideScope drops the `override` that python-packages calls on it.
         (final: prev: {
           qt6Packages = prev.qt6Packages.overrideScope (_: qprev: {
@@ -172,11 +151,9 @@
             });
           });
         })
-        # AutoVirt's AMD-v11.0.3.patch (now from HazedHV/AutoVirt, since Scrut1ny/AutoVirt was taken
-        # down) is still cut against the 11.0.x tree, and its hw/nvme/ctrl.c hunk fails on 11.1.0,
-        # which gained a native `model` device param that makes the hunk redundant. Hold QEMU here
-        # until BarelyMetal moves the nvme spoof onto `model=`; the tasn1 patch is 11.1-only and
-        # does not apply to this tree.
+        # AutoVirt's AMD-v11.0.3.patch (HazedHV/AutoVirt) has an nvme hunk that fails on 11.1.0.
+        # Hold until BarelyMetal moves the nvme spoof onto 11.1's native `model=` param; the tasn1
+        # patch is 11.1-only.
         (final: prev: {
           qemu = prev.qemu.overrideAttrs (old: rec {
             version = "11.0.3";
@@ -189,8 +166,16 @@
             ) (old.patches or [ ]);
           });
         })
-        # Rebuilds pkgs.hydroxide from the pinned input above so aerc.nix's service picks it up.
-        # Recompute vendorHash on bump.
+        # nixpkgs is still on 3.69.0; drop once it reaches 3.70.1.
+        (final: prev: {
+          losslesscut-bin = final.callPackage "${prev.path}/pkgs/by-name/lo/losslesscut-bin/build-from-appimage.nix" {
+            pname = "losslesscut";
+            version = "3.70.1";
+            hash = "sha256-BMh8l/85gLjrtqYvA5QgQjLnOn3/ieqG70m+PDcrCEI=";
+            metaCommon = prev.losslesscut-bin.meta;
+          };
+        })
+        # Recompute vendorHash when bumping hydroxide-jahroots.
         (final: prev: {
           hydroxide = prev.buildGoModule {
             pname = "hydroxide";

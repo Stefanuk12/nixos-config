@@ -28,6 +28,12 @@ packages/                local flakes and derivations referenced by flake.nix
 secrets/                 sops-nix
 ```
 
+This repo is public. Values that must not be (but aren't secret enough for sops, e.g. anything
+needed at build time) live in the private `private` flake input, checked out at
+`~/.dotfiles-private` with the same layout: a private file sits at the same path as the public file
+that imports it via `inputs.private + "/<path>"`. After committing there, push, then run
+`nix flake update private` here.
+
 Each directory's `default.nix` is an import aggregator. Adding a module = drop the file
 in and add it to the sibling `default.nix`.
 

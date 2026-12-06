@@ -1,7 +1,6 @@
 { ... }:
 
 {
-  # Installs the CLI plus a cap_sys_admin setcap wrapper for gsr-kms-server, needed for promptless
-  # KMS capture under Wayland.
+  # Provides the cap_sys_admin wrapper gsr-kms-server needs for promptless KMS capture.
   programs.gpu-screen-recorder.enable = true;
 }

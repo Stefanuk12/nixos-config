@@ -1,4 +1,4 @@
-# Shared config builder for the hardened GPU-passthrough Windows gaming VMs (win11-base/rblx/rblx-2); they share CPU pinning, GPU, Looking Glass /dev/kvmfr0 and default nvram/disk paths, so never run two at once.
+# GPU-passthrough Windows VMs. They share CPU pinning, the dGPU, /dev/kvmfr0 and (by default) nvram, so never run two at once.
 
 { config, pkgs }:
 
@@ -14,10 +14,10 @@ in
 , mac
 , varsPath ? /var/lib/libvirt/qemu/nvram/win11_VARS.fd
 , memory ? 8
-, hugepages ? { enable = true; size = 2; unit = "M"; }   # 2MB on-demand pages
-, evdev ? [ ]                                             # direct host input passthrough; see win11-base for the shape
-, hardened ? true                                        # false = VR/perf profile (Hyper-V on, hypervisor visible, stock qemu + OVMF for SteamVR)
-, usb ? [ ]                                               # USB passthrough by id, e.g. [ { vendor = 1356; product = 3294; } ]
+, hugepages ? { enable = true; size = 2; unit = "M"; }
+, evdev ? [ ]                                             # see win11-base for the shape
+, hardened ? true                                        # false = VR profile (Hyper-V on, hypervisor visible, stock qemu + OVMF for SteamVR)
+, usb ? [ ]
 }:
 
 {
@@ -32,8 +32,7 @@ in
     hostCores = pinning.hostCores;
     features = {
       require = [ "svm" "topoext" "invtsc" ];
-      # Hides the hypervisor bit + the spectre MSRs that leak virt context. The VR profile keeps
-      # them visible for Hyper-V enlightenments.
+      # The hypervisor bit and spectre MSRs leak virt context.
       disable = if hardened then [
         "vmx-vnmi" "hypervisor"
         "ssbd" "amd-ssbd" "virt-ssbd"
@@ -42,12 +41,11 @@ in
     };
   };
 
-  # The AutoVirt EDK2 patch hard-codes the spoofed AMD host-bridge ID (0x14d8) into OVMF, so it
-  # dead-loops in PlatformPei on stock QEMU's genuine Q35 (0x29c0); the VR profile pairs stock
-  # QEMU with stock OVMF and Microsoft-keyed vars instead.
+  # AutoVirt's OVMF hard-codes the spoofed host-bridge ID (0x14d8) and dead-loops in PlatformPei
+  # on stock QEMU's genuine Q35 (0x29c0), so stock QEMU gets stock OVMF.
   firmware = if hardened then {
     code = "${config.barelyMetal.ovmfPackage}/FV/OVMF_CODE.fd";
-    # Host-SB-key-injected vars from the activation; the store vars carry no host keys.
+    # The store vars carry no host Secure Boot keys; the activation injects them.
     varsTemplate = config.barelyMetal.ovmfVarsPath;
     inherit varsPath;
     secureBoot = true;
@@ -58,7 +56,6 @@ in
     secureBoot = true;
   };
 
-  # When hardened = false, mkWindowsVM ignores emulator/smbios/acpiTable and falls back to stock qemu with Hyper-V enlightenments on.
   hardening = {
     enable = hardened;
     emulator = "${config.barelyMetal.qemuPackage}/bin/qemu-system-x86_64";
@@ -82,15 +79,14 @@ in
       { bus = hw.dgpu.busInt; slot = 0; function = 0; }
       { bus = hw.dgpu.busInt; slot = 0; function = 1; }
     ];
-    # OVMF needs the GOP image to init the card as its console when video=none, else it hangs
-    # during enumeration. Re-dump on a swap:
+    # With video=none OVMF hangs in enumeration unless it can run the card's GOP. Re-dump on a swap:
     #   echo 1 > /sys/bus/pci/devices/0000:01:00.0/rom; cat rom > vbios.rom; echo 0 > rom
-    romFile = ../../vbios-rtx5080.rom;
+    romFile = "${../../vbios-rtx5080.rom}";
   };
 
   lookingGlass = {
     enable = true;
-    memSize = 134217728;  # 128MB → 4K HDR
+    memSize = 268435456;
   };
 
   network = {

@@ -1,6 +1,4 @@
-# Unpacked MV3 extension that restores automatic page translation, which ungoogled strips out of
-# helium. Detects a foreign-language page on load and translates it through translate.googleapis.com
-# (the free endpoint, no API key), so pages leave the browser's de-googled path by design.
+# Restores the auto-translate ungoogled strips from helium; pages go to translate.googleapis.com.
 # Upstream ships no LICENSE file, hence no meta.license.
 {
   lib,
@@ -22,10 +20,8 @@ stdenvNoCC.mkDerivation {
   dontConfigure = true;
   dontBuild = true;
 
-  # Google now answers translate_a/single with a 429 "Sorry..." interstitial for client=gtx, which
-  # is the client upstream hardcodes, so every translation silently no-ops. client=dict-chrome-ex
-  # is what Chrome's own translate extension sends; same response shape, still served. Drop this
-  # if upstream switches clients.
+  # Google answers client=gtx with a 429 interstitial, so every translation silently no-ops;
+  # dict-chrome-ex is what Chrome's own extension sends. Drop once upstream switches clients.
   postPatch = ''
     substituteInPlace src/background.js \
       --replace-fail "client: 'gtx'" "client: 'dict-chrome-ex'"

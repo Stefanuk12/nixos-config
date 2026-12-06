@@ -28,6 +28,7 @@ in
       spice = {
         enable = true;
         audio = false;
+        port = 5950;
       };
       input = {
         rawMouse = true;

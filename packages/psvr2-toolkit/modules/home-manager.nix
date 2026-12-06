@@ -182,7 +182,6 @@ let
       jq
       procps
     ];
-    # jq programs keep their $vars in single quotes.
     excludeShellChecks = [ "SC2016" ];
     text = ''
       ${paths}

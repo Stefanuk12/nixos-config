@@ -1,8 +1,6 @@
-# Rust VM: overlay on win11-base.qcow2, grown to 160G since the base's 64G can't fit Rust + its
-# updates. Shares CPU pinning and Looking Glass with the other gaming VMs, so don't co-run.
-# Create the disk with
+# Overlay on win11-base.qcow2, grown to 160G (the base's 64G can't fit Rust). Create with
 # `qemu-img create -f qcow2 -F qcow2 -b /var/lib/libvirt/images/win11-base.qcow2 -o cluster_size=2M /var/lib/libvirt/images/win11-rust.qcow2 160G`,
-# then extend C: into the new space from inside the guest.
+# then extend C: from inside the guest.
 
 { config, pkgs }:
 

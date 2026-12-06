@@ -1,4 +1,4 @@
-# Generates config.plist by mutating a base plist (default OpenCorePkg Sample.plist), where drivers = null leaves UEFI.Drivers untouched and plistOverrides is deep-merged after structured ops (non-string scalars tagged { _type = "data"|"date"; value = ...; }).
+# drivers = null leaves the base plist's UEFI.Drivers untouched. plistOverrides: see render-plist.py.
 
 { lib, runCommand, python3, writeText, opencore }:
 

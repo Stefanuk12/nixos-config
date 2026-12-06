@@ -1,8 +1,7 @@
 { pkgs, lib, ... }:
 
 let
-  # Serves the rbw master password from a sops-decrypted file so `rbw unlock` never prompts.
-  # Refuses register prompts (client__id/client__secret) — use pinentry-qt for those.
+  # Answers rbw's master-password prompt from sops; refuses register prompts (use pinentry-qt).
   pinentrySmart = pkgs.writeShellScriptBin "pinentry-smart" ''
     pw_file=/run/secrets/bw/master_password
     state="master"

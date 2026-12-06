@@ -44,7 +44,8 @@
             zlib
           ];
 
-          # Force vendored realm-core to link system OpenSSL/Zlib instead of fetching prebuilt blobs (sandbox has no network); re-emit the realm archives after the bridge so ld can resolve its references to realm symbols on a second pass.
+          # Vendored realm-core would fetch prebuilt OpenSSL (no network in the sandbox); the realm
+          # archives are re-emitted after the bridge so ld resolves the bridge's realm symbols.
           postPatch = ''
             substituteInPlace build.rs \
               --replace-fail '.define("REALM_BUILD_LIB_ONLY", "ON")' \
@@ -53,10 +54,10 @@
                 'cxx_builder.compile("osu_realm_bridge"); println!("cargo:rustc-link-lib=static=realm"); println!("cargo:rustc-link-lib=static=realm-parser");'
           '';
 
-          # buildRustPackage's default configurePhase calls cmake on the workspace root; realm-core is configured by the Rust build.rs via the cmake crate.
+          # realm-core is configured by build.rs via the cmake crate, not on the workspace root.
           dontUseCmakeConfigure = true;
 
-          # No tests run during package build (the realm bridge needs a writable filesystem layout the sandbox doesn't expose the same way).
+          # The realm bridge tests need a writable filesystem layout the sandbox doesn't provide.
           doCheck = false;
 
           meta = {

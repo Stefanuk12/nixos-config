@@ -1,16 +1,13 @@
 { lib, ... }:
 
 {
-  # Pi-hole on the Pi is the only resolver that knows the home-*.petrovic.foo hosts. The
-  # router's DHCP resolver must not sit next to it: Tailscale forwards to it and gets the
-  # public Cloudflare answer. br0's DHCP is dhcpcd, not NM, so both need muting. resolved
-  # would otherwise have NM push the router's resolver into it, hence the mkForce.
+  # Only Pi-hole knows home-*.petrovic.foo; with the router's resolver alongside, Tailscale gets the
+  # public Cloudflare answer. br0's DHCP is dhcpcd, not NM, so both are muted.
   networking.nameservers = [ "192.168.0.10" ];
   networking.networkmanager.dns = lib.mkForce "none";
   networking.dhcpcd.extraConfig = "nohook resolv.conf";
 
-  # Local cache: without one, Steam CDN bursts trip Pi-hole's per-client rate limit and the
-  # REFUSED-retry storm takes DNS down host-wide for minutes.
+  # Cache, else Steam CDN bursts trip Pi-hole's rate limit and DNS goes down for minutes.
   services.resolved = {
     enable = true;
     settings.Resolve = {

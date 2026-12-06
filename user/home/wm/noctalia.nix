@@ -1,8 +1,7 @@
 { config, inputs, ... }:
 
 let
-  # The G24F. noctalia matches on connector names, not Hyprland monitor IDs, and left empty it
-  # falls back to whichever output enumerates first — HDMI-A-1, the Acer.
+  # Connector name, not a Hyprland monitor ID; empty lists fall back to the first output enumerated.
   mainMonitor = config.userSettings.mainMonitor;
 in
 {
@@ -10,7 +9,6 @@ in
 
   programs.noctalia = {
     enable = true;
-    # uwsm activates graphical-session.target, so the unit starts with the session.
     systemd.enable = true;
 
     settings = {
@@ -18,13 +16,10 @@ in
         font_family = "Arimo Nerd Font";
         polkit_agent = true;
 
-        # noctalia.service restarts on every config change (the module sets X-Restart-Triggers),
-        # which takes its launched children down with it. Detaching them into their own transient
-        # units is upstream's recommendation whenever systemd.enable is on.
+        # noctalia.service restarts on every config change (X-Restart-Triggers), killing its children.
         launch_apps_as_systemd_services = true;
 
-        # Pushes the live palette/wallpaper to the greeter's sync.toml. Needs pkexec at runtime,
-        # so the first sync after login prompts for a password.
+        # pkexec into the greeter's sync.toml; login.nix allows it without a password.
         greeter_sync.auto_sync = true;
         clipboard_enabled = true;
       };
@@ -38,32 +33,26 @@ in
       bar.main = {
         position = "top";
 
-        # Default is 100px reserved at each end. The full-date clock widened the centre section
-        # enough to squeeze the end row, so give that 150px back rather than shorten the date.
-        margin_ends = 24;
+        # Spans the middle two of four tiled columns on the 6144-logical-px ultrawide:
+        # (6144 - 2*gaps_out - 3*2*gaps_in) / 4 = 1526, + gaps → 1542. Recompute if hyprland.nix gaps change.
+        margin_ends = 1542;
 
-        # Pill per widget. capsule_radius is deliberately unset — that selects the automatic
-        # full-pill radius rather than a fixed corner.
+        # capsule_radius unset = automatic full-pill radius.
         capsule = true;
 
-        # bar.cpp centres the centre section absolutely and caps each side slot at
-        # (bar - centre)/2, clipping the overflow. workspaces is narrow, so unlike the full-date
-        # clock it leaves both side slots roomy — which is what makes it safe to put there.
+        # Each side slot is capped at (bar - centre)/2 and clips, so the centre must stay narrow.
         start = [ "launcher" "clock" "media" ];
         center = [ "workspaces" ];
         end = [
-          "group:resources" # how the box is doing
-          "tray" # whatever apps put there
+          "group:resources"
+          "tray"
           "group:hardware"
-          "group:shell" # panels, so the far corner stays the session button
+          "group:shell"
         ];
 
-        # A group renders as one pill; loose widgets keep their own. Related things therefore
-        # read as a unit instead of a row of identical islands.
         capsule_group = [
           {
             id = "resources";
-            # The two modules that used to be patched into HyDE's waybar layout 17.
             members = [ "cpu" "ram" ];
           }
           {
@@ -72,10 +61,7 @@ in
           }
           {
             id = "shell";
-            # notifications sits with the other shell surfaces rather than in a utilities pill:
-            # its panel is the notification history, and clicking through to the control centre's
-            # notification tab from right next door is the natural follow-on. No clipboard or
-            # wallpaper button — SUPER+V and SUPER+SHIFT+W cover both.
+            # No clipboard or wallpaper button: SUPER+V and SUPER+SHIFT+W cover both.
             members = [ "notifications" "control-center" "session" ];
           }
         ];
@@ -87,28 +73,21 @@ in
         tooltip_format = "{:%H:%M:%S  ·  week %V}";
       };
 
-      # title_scroll defaults to "none", which hard-clips a long title and squares off the
-      # capsule's cap. "always" keeps the text moving inside a fixed-width pill, so it never
-      # asks the bar for more room than it has — raising max_length instead makes it worse,
-      # because the wider widget overflows the row and the leftmost item is what gets cut.
-      # With the centre empty the end row is no longer budgeted against the clock, so this is a
-      # readability choice rather than a fit constraint; longer titles still scroll.
-      # show_label defaults to true, which prints the interface name ("eno1") next to the icon.
-      # On a desktop with one wired link that never changes, the icon alone carries the state.
       widget.network.show_label = false;
 
       widget.media = {
+        # The default "none" hard-clips and squares the cap; a wider widget overflows the row instead.
         title_scroll = "always";
         max_length = 300;
-        # Default false, which keeps an empty glyph and its padding in the bar whenever nothing
-        # is playing. True drops the widget entirely instead.
         hide_when_no_media = true;
       };
 
+      # Empty falls back to ~/Pictures, so next/previous and the picker cycle through screenshots.
+      wallpaper.directory = "${config.home.homeDirectory}/Pictures/Wallpapers";
+
       system.monitor.enabled = true;
 
-      # The account is declared here so it keeps a stable id; the OAuth refresh token itself
-      # lives in the Secret Service and is obtained by signing in via Settings -> Calendar.
+      # Declared for a stable id; the OAuth token lives in the Secret Service (sign in via Settings -> Calendar).
       calendar = {
         enabled = true;
         refresh_minutes = 15;
@@ -129,10 +108,10 @@ in
       notification = {
         enable_daemon = true;
         monitors = [ mainMonitor ];
+        position = "top_center";
       };
 
-      # monitors deliberately left unset here: an explicit list blanks every other output, and a
-      # lock screen should cover the Acer too.
+      # No monitors list: an explicit one leaves every other output unlocked.
       lockscreen.enabled = true;
 
       idle.behavior = {
@@ -144,7 +123,7 @@ in
         screen-off = {
           timeout = 1200;
           action = "screen_off";
-          enabled = true;
+          enabled = false;
         };
       };
     };

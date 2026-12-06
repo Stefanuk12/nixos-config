@@ -1,11 +1,10 @@
 { pkgs, ... }:
 
 {
-  # `programs.awscli` is avoided on purpose: it makes ~/.aws/config a read-only store symlink,
-  # which breaks `aws login` / `aws configure sso` writing profiles.
+  # Not `programs.awscli`: a store-symlinked ~/.aws/config breaks `aws login` / `aws configure sso`.
   home.packages = with pkgs; [
     awscli2
-    # The aws-core Claude Code plugin launches the AWS MCP Server via `uvx mcp-proxy-for-aws-cli`.
+    # For the aws-core Claude Code plugin's `uvx mcp-proxy-for-aws-cli`.
     uv
   ];
 }

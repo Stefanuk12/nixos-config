@@ -1,4 +1,4 @@
-# Builds OpenCore.qcow2 from a profile as a pure derivation (mkfs.vfat → sgdisk → qemu-img convert), gated by OCSnapshot + ocvalidate and mirroring OSX-KVM's opencore-image-ng.sh partition layout (p1 ESP ~145 MB, p2 OpenCore ~234 MB unused).
+# Mirrors OSX-KVM's opencore-image-ng.sh partition layout.
 
 { lib, runCommand, dosfstools, mtools, gptfdisk, qemu-utils, coreutils
 , opencore, ocSnapshot, mkConfigPlist
@@ -36,7 +36,6 @@ runCommand name {
   outputs = [ "out" "plist" ];
   nativeBuildInputs = [ dosfstools mtools gptfdisk qemu-utils coreutils ];
 } ''
-  # Stage a writable EFI tree.
   mkdir -p efi
   cp -r ${ocBase}/. efi/
   chmod -R u+w efi
@@ -50,11 +49,9 @@ runCommand name {
     -s efi/OC -v latest
   ${opencore.ocvalidate}/bin/ocvalidate efi/OC/config.plist
 
-  # Expose the post-snapshot/validate plist as a separate output so
-  # callers can inspect it without cracking the qcow2.
+  # Lets callers inspect the plist without cracking the qcow2.
   cp efi/OC/config.plist $plist
 
-  # ESP FAT32 image (~145 MB).
   truncate -s 145M esp.img
   mkfs.vfat -F 32 -n EFI esp.img
   mmd -i esp.img ::/EFI ::/EFI/OC ::/EFI/BOOT \
@@ -72,11 +69,9 @@ runCommand name {
   fi
   mcopy -i esp.img -s efi/OC/Resources/. ::/EFI/OC/Resources/
 
-  # Empty OpenCore data partition.
   truncate -s 234M oc.img
   mkfs.vfat -F 32 -n OpenCore oc.img
 
-  # 384 MB GPT raw disk; splice both FAT images in.
   truncate -s 384M disk.img
   sgdisk --clear \
     --new=1:2048:300000 \

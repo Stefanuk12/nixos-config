@@ -17,7 +17,6 @@
   home.username = username;
   home.homeDirectory = "/home/" + username;
 
-  # Don't change without reading the release notes.
   home.stateVersion = "23.05";
 
   home.packages = with pkgs; [

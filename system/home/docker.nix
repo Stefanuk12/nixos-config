@@ -1,7 +1,6 @@
 { ... }:
 {
-  # System service rather than rootless, so `docker compose` works for the `docker` group.
-  virtualisation.docker = {
+  virtualisation.docker = { # rootful so `docker compose` works for the docker group
     enable = true;
     autoPrune = {
       enable = true;
@@ -10,7 +9,7 @@
     };
   };
 
-  # The CDI generator runs at boot, when the dGPU is still on vfio-pci, so it writes an empty spec.
-  # After dgpu-enable: `sudo systemctl restart nvidia-container-toolkit-cdi-generator`.
+  # The CDI spec is empty at boot (dGPU on vfio-pci); after dgpu-enable restart
+  # nvidia-container-toolkit-cdi-generator.
   hardware.nvidia-container-toolkit.enable = true;
 }

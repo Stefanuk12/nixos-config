@@ -4,9 +4,7 @@ let
   mkAcidantheraKext = callPackage ./mk-acidanthera.nix { };
 in
 {
-  # Exposed so callers can fetch their own Acidanthera kexts:
-  #   osxKvm.kexts.mkAcidantheraKext { name = "RestrictEvents";
-  #     version = "1.1.5"; sha256 = "..."; }
+  #   osxKvm.kexts.mkAcidantheraKext { name = "RestrictEvents"; version = "1.1.5"; sha256 = "..."; }
   inherit mkAcidantheraKext;
 
   appleMCEReporterDisabler = callPackage ./apple-mce-reporter-disabler.nix { };
@@ -17,7 +15,7 @@ in
     sha256 = "1yg3xawvkb18334xb7r8sncw5f2jv51ix10q0jgpkwqzzqcxc8nv";
   };
 
-  # Only the core kext is pulled (it lives under Kexts/ in the zip); for SMC plugins, re-call mkAcidantheraKext with the same version + a bundleName.
+  # Core kext only; for SMC plugins, re-call mkAcidantheraKext with the same version + a bundleName.
   VirtualSMC = mkAcidantheraKext {
     name = "VirtualSMC";
     version = "1.3.3";

@@ -1,20 +1,12 @@
 "use strict";
 
-// The message-reading panel: which alias did this arrive at, and what can be done about it
-// without opening the SimpleLogin website.
 (() => {
   const $ = (id) => document.getElementById(id);
 
-  // SLIpc retries while the suspended event page restarts, and always resolves - a total failure
-  // arrives as { ok: false, unreachable: true } rather than null, so no caller can leave the panel
-  // frozen on the markup's placeholder text.
   const send = (type, payload = {}) => SLIpc.send(type, payload);
 
   let ctx = { tabId: null, info: null, sender: null, contact: null, settings: null };
 
-  // A permission declared in the manifest but never granted means its whole API namespace is
-  // undefined. Thunderbird only re-evaluates the granted set on a version change, so the fix is an
-  // upgrade plus a restart - not something the user could guess from "browser.X is undefined".
   const permissionAdvice = (missing) =>
     `Thunderbird has not granted this add-on: ${missing.join(", ")}. Restart Thunderbird to pick up the update; if that does not clear it, remove and re-add the add-on.`;
 
@@ -33,7 +25,6 @@
     return el;
   }
 
-  // Keeps the button disabled until the action settles.
   async function act(el, work, { confirm: needsConfirm = null } = {}) {
     if (needsConfirm && !window.confirm(needsConfirm)) return;
     showNotice("");
@@ -62,8 +53,7 @@
       return;
     }
 
-    // Without messagesRead this panel cannot see the message at all, so lead with that rather
-    // than reporting the resulting blank as "not an alias".
+    // Otherwise a missing messagesRead would read as "not an alias".
     if (ctx.missing?.length) {
       banner.className = "banner state-error";
       $("banner-pill").textContent = "Permission";
@@ -94,7 +84,6 @@
       ? "This message was delivered to that alias."
       : "This alias is disabled: SimpleLogin is dropping new mail sent to it.";
 
-    // An alias inferred from an ordinary header rather than SimpleLogin's own stamp can be wrong.
     if (ctx.info.via && ctx.info.via !== "x-simplelogin-envelope-to") {
       showNotice(`Matched on the ${ctx.info.via} header rather than SimpleLogin's own, so this is a best guess.`, "info");
     }
@@ -122,8 +111,6 @@
         act(e.target, () => send("sl:toggle-alias", { aliasId: alias.id }))),
     );
 
-    // Blocking needs the contact SimpleLogin minted for this sender; without a reverse-alias in
-    // From there's nothing to match it to.
     if (ctx.contact) {
       const blocked = ctx.contact.block_forward;
       actions.append(

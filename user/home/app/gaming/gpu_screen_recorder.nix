@@ -3,8 +3,7 @@
 let
   replayDir = "Videos/Replays";
 
-  # After each save, emit a shareable mp4 alongside the mkv master: desktop (track 0) mixed with
-  # mic, video stream-copied, audio re-encoded.
+  # Shareable mp4 beside the mkv: desktop track mixed with the mic (last track).
   onSave = pkgs.writeShellScript "gsr-on-save" ''
     src="$1"
     case "$src" in
@@ -29,17 +28,17 @@ let
     esac
   '';
 
-  # Rolling replay buffer on the high-refresh monitor, falling back to the whole desktop if it
-  # can't be resolved (focused capture is X11-only).
   replay = pkgs.writeShellScript "gsr-replay" ''
     ${pkgs.coreutils}/bin/sleep 2  # let pipewire + hyprland IPC come up
     monitor=$(hyprctl monitors -j 2>/dev/null \
       | ${pkgs.jq}/bin/jq -r '
           map(select(.disabled | not))
-          | (map(select(.description | test("GIGABYTE"))) + .)[0].name // empty')
-    # Each -a is its own mkv track (T1 desktop mix, T2 Spotify, T3 Helium, T4 Vesktop/Chromium, T5 mic); the on-save script assumes the mic is LAST, so keep default_input at the end.
+          | (map(select(.description | test("G95NC"))) + .)[0].name // empty')
+    # onSave assumes the mic is the LAST -a track.
+    # -s: the iGPU's h264 encoder caps at 4096 wide, and the G95NC is 7680.
     exec gpu-screen-recorder \
       -w "''${monitor:-screen}" \
+      -s 3840x1080 \
       -f 60 \
       -a default_output \
       -a "app:spotify" \
@@ -58,15 +57,13 @@ in
   # GSR fails on a missing output path.
   home.file."${replayDir}/.keep".text = "";
 
-  wayland.windowManager.hyprland.settings = {
-    # Interpolated, not the derivation itself: toHyprconf recurses into any attrset it is
-    # handed, and a derivation is one.
-    exec-once = [ "${replay}" ];
+  wayland.windowManager.hyprland.extraConfig = ''
+    hl.on("hyprland.start", function()
+      hl.exec_cmd("${replay}")
+    end)
 
-    # "gpu-screen-rec" is the truncated process name; an unanchored -f would also hit gsr-kms-server.
-    bindd = [
-      "SUPER ALT, R, Clip last 30s (replay), exec, pkill --signal SIGRTMIN+2 gpu-screen-rec"
-      "SUPER ALT, F, Save full replay buffer, exec, pkill --signal SIGUSR1 gpu-screen-rec"
-    ];
-  };
+    -- "gpu-screen-rec" is the truncated process name; an unanchored -f would also hit gsr-kms-server.
+    hl.bind("SUPER + ALT + R", hl.dsp.exec_cmd("pkill --signal SIGRTMIN+2 gpu-screen-rec"), { description = "Clip last 30s (replay)" })
+    hl.bind("SUPER + ALT + F", hl.dsp.exec_cmd("pkill --signal SIGUSR1 gpu-screen-rec"), { description = "Save full replay buffer" })
+  '';
 }

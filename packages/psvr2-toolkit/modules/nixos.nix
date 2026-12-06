@@ -14,8 +14,8 @@ in
 
     package = lib.mkOption {
       type = lib.types.package;
-      default = pkgs.callPackage ../pkgs/xr-hardware.nix { };
-      defaultText = lib.literalExpression "xr-hardware 1.1.2";
+      default = pkgs.xr-hardware;
+      defaultText = lib.literalExpression "pkgs.xr-hardware";
       description = "xr-hardware package providing 70-xrhardware.rules.";
     };
   };

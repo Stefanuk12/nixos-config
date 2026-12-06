@@ -6,10 +6,7 @@ in
 {
   imports = [ inputs.spicetify-nix.homeManagerModules.default ];
 
-  # Patches Spotify at build time rather than running `spicetify apply` against the store, which
-  # is read-only. spotifyPackage defaults to pkgs.spotify, so this themes the pinned snap build
-  # from homeOverlays; the plain spotify package is dropped from systemPackages to avoid two
-  # copies on PATH.
+  # Themes pkgs.spotify (the pinned snap build from homeOverlays); don't also install plain spotify.
   programs.spicetify = {
     enable = true;
     theme = spicePkgs.themes.comfy;

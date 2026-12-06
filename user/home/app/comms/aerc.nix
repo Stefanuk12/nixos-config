@@ -3,8 +3,7 @@
 let
   protonAddress = "stefanukpadd@protonmail.com";
 
-  # hydroxide registered the account under the bare username (the key in its auth.json) and the
-  # bridge authenticates against exactly that. Must match `hydroxide auth <username>`.
+  # Must match the bare username given to `hydroxide auth`.
   bridgeUser = "stefanukpadd";
 in
 {
@@ -13,8 +12,7 @@ in
 
     extraConfig = {
       general = {
-        # accounts.conf is symlinked out of the world-readable store, which aerc otherwise refuses
-        # to load. Safe: the password is fetched at runtime by the cred-cmds below.
+        # accounts.conf is a world-readable store symlink; safe, as passwords come from cred-cmds.
         unsafe-accounts-conf = true;
       };
       ui = {
@@ -31,8 +29,6 @@ in
         source = "imap+insecure://${bridgeUser}@127.0.0.1:1143";
         outgoing = "smtp+insecure://${bridgeUser}@127.0.0.1:1025";
 
-        # Unlocks without a prompt: the rbw master password is itself a sops secret served by
-        # pinentry-smart.
         source-cred-cmd = "${pkgs.rbw}/bin/rbw get 'Proton hydroxide bridge'";
         outgoing-cred-cmd = "${pkgs.rbw}/bin/rbw get 'Proton hydroxide bridge'";
 
@@ -55,8 +51,7 @@ in
       Wants = [ "network-online.target" ];
     };
     Service = {
-      # Without a real webapp version string hydroxide sends "Other", which trips Proton's anti-bot
-      # and forces the 9001 CAPTCHA at login. Bump from Proton web's "x-pm-appversion" header if rejected.
+      # Default "Other" version trips Proton's 9001 CAPTCHA; bump from web's x-pm-appversion if rejected.
       ExecStart = "${pkgs.hydroxide}/bin/hydroxide -app-version web-mail@5.0.125.8 serve";
       Restart = "on-failure";
       RestartSec = 10;

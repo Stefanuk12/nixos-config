@@ -15,20 +15,16 @@ in
   ];
 
   facter.reportPath = ./facter.json;
-  # NM owns addressing here, so facter's per-NIC useDHCP only adds a 40-<name>.link per detected
-  # interface. The one for the unused Realtek matched its kernel name and, having no NamePolicy,
-  # pinned it as "eth0" instead of letting udev give it a predictable name.
+  # NM owns addressing; facter's per-NIC .link files pinned the unused Realtek as "eth0".
   facter.detected.dhcp.interfaces = [ ];
 
   barelyMetal = {
-    # On for firmware/SMBIOS/Secure-Boot activation, minus its two clobbering side effects: VMs keep
-    # their own emulators (opted in per-VM via qemuPackage) and the custom libvirt networks survive.
+    # Wanted for the firmware/SMBIOS/Secure Boot activation only; VMs opt into qemuPackage per-VM.
     enable = true;
     setDefaultQemuPackage = false;
     network.randomizeMac = false;
 
-    # autoDetectDrivers off so nvidia isn't blacklisted (dgpu-enable must still bind it);
-    # amdVendorReset off because the passthrough card is NVIDIA.
+    # autoDetectDrivers would blacklist nvidia, which dgpu-enable must still bind.
     vfio = {
       enable = true;
       pciIds = hw.dgpu.deviceIds;
@@ -40,14 +36,13 @@ in
 
     users = [ "stefan" ];
 
-    # Saved by barely-metal-probe.
     spoofing.bootLogo = ./boot-logo.bmp;
 
     lookingGlass = {
       enable = true;
       user = "stefan";
       group = "kvm";
-      shmSize = 128;
+      shmSize = 256;
       spoofKvmfrIds = false;
     };
   };

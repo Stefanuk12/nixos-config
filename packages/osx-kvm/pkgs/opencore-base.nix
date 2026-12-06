@@ -1,4 +1,4 @@
-# OpenCore artefacts from a single upstream release (mkEfi builds the EFI/{BOOT,OC} tree, mk-config-plist.nix mirrors the driver list into UEFI.Drivers), where source = "opencore" is vanilla OpenCorePkg and "darwinOCPkg" is royalgraphx's repackaging that falls through to upstream + OcBinaryData for its missing bits.
+# source = "darwinOCPkg" is royalgraphx's repackaging; missing files fall through to OpenCorePkg + OcBinaryData.
 
 { lib, fetchzip, runCommand
 , source ? "opencore"
@@ -7,7 +7,7 @@
 assert lib.elem source [ "opencore" "darwinOCPkg" ];
 
 let
-  # Each source pins its own ocVersion + matching sha so ocvalidate, Tools/ and the fallback stay in lockstep; for darwinOCPkg the `version` file ("Derived from OpenCorePkg X.Y.Z") is the source of truth, bumped with darwinOcRev below.
+  # darwinOCPkg's ocVersion must match its `version` file ("Derived from OpenCorePkg X.Y.Z"); bump with darwinOcRev.
   pinned = {
     opencore = {
       ocVersion       = "1.0.7";
@@ -27,20 +27,19 @@ let
     stripRoot = false;
   };
 
-  # OpenCanopy GUI assets + Apple's HFS+ driver — not in the release zip.
+  # OpenCanopy assets + HfsPlus.efi, which the release zip lacks.
   ocBinaryData = fetchzip {
     url = "https://github.com/acidanthera/OcBinaryData/archive/e74e533d8f89c1d5014cfb47c185502bf415741f.tar.gz";
     sha256 = "1dj3mzcbch8m6h88w872bp5anjv95sdz7x8fpcax1n8qkl381407";
   };
 
-  # DarwinOCPkg pinned by commit (bump with pinned.darwinOCPkg.ocVersion above), only fetched when source = "darwinOCPkg".
   darwinOcRev = "82a28361b61d4f664fb6e4f34789abce22bc3088";  # main @ 2025-06-03
   darwinOcRelease = fetchzip {
     url = "https://github.com/royalgraphx/DarwinOCPkg/archive/${darwinOcRev}.tar.gz";
     sha256 = "sha256-95xaDYtNFytic57oe6Y80B1GOkG2vG7MkiyVAbu5Erg=";
   };
 
-  # Resolution order for EFI files/Drivers: primary, then OpenCorePkg release as fallback (e.g. AudioDxe.efi isn't in DarwinOCPkg's Drivers/).
+  # e.g. AudioDxe.efi isn't in DarwinOCPkg's Drivers/.
   primaryEfi  = if source == "darwinOCPkg"
                 then "${darwinOcRelease}/X64/EFI"
                 else "${ocRelease}/X64/EFI";
@@ -58,7 +57,6 @@ let
     runCommand "opencore-efi-base-${source}-${ocVersion}" { } ''
       mkdir -p $out/BOOT $out/OC/{Drivers,Tools,Kexts,ACPI,Resources}
 
-      # OpenCore.efi + BOOTx64.efi: primary first, then matched OpenCorePkg release.
       for f in BOOT/BOOTx64.efi OC/OpenCore.efi; do
         if   [ -e "${primaryEfi}/$f"  ]; then cp "${primaryEfi}/$f"  "$out/$f"
         elif [ -e "${fallbackEfi}/$f" ]; then cp "${fallbackEfi}/$f" "$out/$f"
@@ -66,8 +64,7 @@ let
         fi
       done
 
-      # Driver basenames: primary → OpenCorePkg release → OcBinaryData.
-      # Unresolved name fails the build (silent skip = boot-time mystery).
+      # An unresolved driver fails the build rather than at boot.
       ${lib.concatMapStringsSep "\n" (d: ''
         if   [ -e "${primaryEfi}/OC/Drivers/${d}" ]; then
           cp "${primaryEfi}/OC/Drivers/${d}" $out/OC/Drivers/
@@ -81,20 +78,19 @@ let
         fi
       '') drivers}
 
-      # Tools and Resources always come from upstream — DarwinOCPkg ships only
-      # .gitkeep in those directories.
+      # DarwinOCPkg ships only .gitkeep in Tools/ and Resources/.
       cp ${ocRelease}/X64/EFI/OC/Tools/OpenShell.efi   $out/OC/Tools/Shell.efi
       cp ${ocRelease}/X64/EFI/OC/Tools/ResetSystem.efi $out/OC/Tools/
       cp -r ${ocBinaryData}/Resources/. $out/OC/Resources/
     '';
 
-  # Static x86_64 ELF — no patchelf needed.
+  # Static ELF, no patchelf needed.
   ocvalidate = runCommand "ocvalidate-${ocVersion}" { } ''
     install -Dm755 ${ocRelease}/Utilities/ocvalidate/ocvalidate.linux \
       $out/bin/ocvalidate
   '';
 
-  # DarwinOCPkg ships its own QEMU-targeted Sample.plist; upstream's lives at the same path inside the OpenCorePkg release zip.
+  # DarwinOCPkg's Sample.plist is QEMU-targeted.
   samplePlist =
     if source == "darwinOCPkg"
     then "${darwinOcRelease}/Docs/Sample.plist"

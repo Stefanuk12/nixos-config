@@ -18,12 +18,12 @@ let
     gaming       = import ./vms/gaming.nix         { inherit config pkgs; };
   };
 
-  # macOS uses ./lib/mkMacOSVM.nix instead (no Windows hardening); each module exports
-  # { domain, pin?, governor? }. The osx-kvm toolkit is evaluated once and threaded through.
+  # Each exports { domain, configPlist, pin?, governor?, active? }.
   osxKvm = inputs.osx-kvm.lib.mkOsxKvm { inherit pkgs; };
   osxModules = {
-    osx-kvm     = import ./vms/osx-kvm.nix     { inherit pkgs osxKvm; };
-    osx-kvm-gpu = import ./vms/osx-kvm-gpu.nix { inherit pkgs osxKvm; };
+    osx-kvm      = import ./vms/osx-kvm.nix      { inherit pkgs osxKvm; };
+    osx-kvm-gpu  = import ./vms/osx-kvm-gpu.nix  { inherit pkgs osxKvm; };
+    osx-imessage = import ./vms/osx-imessage.nix { inherit inputs pkgs osxKvm; };
   };
 
   # nixvirt's hostdev schema has no startupPolicy, so without this a VM with USB passthrough
@@ -40,13 +40,11 @@ let
       active = false;
     };
 
-  mkRawDomain = domain: {
-    definition = inputs.nixvirt.lib.domain.writeXML domain;
-    active = false;
+  mkRawDomain = m: {
+    definition = inputs.nixvirt.lib.domain.writeXML m.domain;
+    active = m.active or false;
   };
 
-  # One hook script for every VM asking for governor management; mkCase takes a flat record so
-  # both config shapes feed in the same way.
   mkCase = { name, active, restore, vmCores, hostCores }: ''
     ${name})
       case "$OPERATION/$SUB_OPERATION" in
@@ -106,7 +104,6 @@ let
 
   hasHooks = allCases != [];
 
-  # 2MB pages use overcommit; 1GB pages must be allocated at boot.
   vmsWithHugepages = lib.filterAttrs (_: cfg:
     let hp = cfg.hugepages or false;
     in if builtins.isAttrs hp then hp.enable or false else hp
@@ -122,8 +119,8 @@ let
       sz = if builtins.isAttrs hp then hp.size or null else null;
       u  = if builtins.isAttrs hp then hp.unit or "G" else "G";
     in
-      if sz == null then 2048           # default 2MB
-      else if u == "G" then sz * 1048576  # 1G = 1048576 KB
+      if sz == null then 2048
+      else if u == "G" then sz * 1048576
       else if u == "M" then sz * 1024
       else sz;
 
@@ -138,8 +135,7 @@ let
 
   needs2M = totalPagesBySize ? "2048";
 
-  # Anything but 2MB is "gigantic": the kernel ignores nr_overcommit_hugepages for those, so the
-  # pool would silently stay empty and the VM fail to start. Caught by the assertion below.
+  # The kernel ignores nr_overcommit_hugepages for gigantic pages, so the pool would silently stay empty.
   gianticSizes = builtins.filter (s: s != "2048") (builtins.attrNames totalPagesBySize);
 in
 {
@@ -150,9 +146,9 @@ in
   virtualisation.libvirt.enable = true;
   virtualisation.libvirt.connections."qemu:///system".domains =
     (lib.mapAttrsToList (_: mkDomain) vms)
-    ++ map (m: mkRawDomain m.domain) (builtins.attrValues osxModules);
+    ++ map mkRawDomain (builtins.attrValues osxModules);
 
-  # Post-ocvalidate config.plist per macOS VM: cat /etc/osx-kvm/<vm>/config.plist.
+  # For inspecting the post-ocvalidate config.plist.
   environment.etc = lib.mapAttrs'
     (n: m: lib.nameValuePair "osx-kvm/${n}/config.plist" { source = m.configPlist; })
     osxModules;
@@ -162,8 +158,7 @@ in
     ln -sf ${hookScript} /var/lib/libvirt/hooks/qemu
   '';
 
-  # +512 pages (1 GB) of headroom for other consumers (e.g. postgres) so a VM at the exact ceiling
-  # still starts.
+  # +1 GB headroom for other consumers (e.g. postgres).
   boot.kernel.sysctl = lib.mkIf needs2M {
     "vm.nr_overcommit_hugepages" = totalPagesBySize."2048" + 512;
   };

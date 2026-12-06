@@ -1,5 +1,3 @@
-/* Layered over popup.css, which supplies the palette and the banner styles. */
-
 body { width: 24rem; }
 
 .facts {
@@ -25,8 +23,6 @@ body { width: 24rem; }
   padding: 0.6rem 0.75rem;
 }
 
-/* Destructive actions are visually separated: deleting an alias cannot be
-   undone, and it sits next to a toggle that very much can be. */
 .message-actions button.danger {
   margin-left: auto;
   color: var(--bad);

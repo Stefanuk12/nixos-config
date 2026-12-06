@@ -101,7 +101,6 @@
         }
       );
 
-      # Checks – `nix flake check` runs these.
       checks = forAllSystems (
         system:
         let
@@ -130,7 +129,6 @@
             testScript = ''
               machine.wait_for_unit("multi-user.target")
 
-              # All four binaries are on PATH.
               for bin in [
                 "ancs4linux-observer",
                 "ancs4linux-advertising",
@@ -139,13 +137,11 @@
               ]:
                   machine.succeed(f"which {bin}")
 
-              # D-Bus policy was installed.
               machine.succeed(
                   "find /etc/dbus-1 -name 'ancs4linux.conf' | grep -q ."
               )
 
-              # User services are present (we cannot start them without
-              # real BLE hardware, but their unit files must exist).
+              # Can't start them without real BLE hardware.
               machine.succeed(
                   "su - alice -c 'systemctl --user list-unit-files'"
                   " | grep -q ancs4linux-advertising"
@@ -155,7 +151,6 @@
         }
       );
 
-      # NixOS module
       nixosModules.default =
         {
           config,
@@ -167,19 +162,17 @@
           cfg = config.services.ancs4linux;
           pkg = self.packages.${pkgs.stdenv.hostPlatform.system}.default;
 
-          # Shared hardening for every user service; all IPC is D-Bus (AF_UNIX) and BLE via BlueZ, so no direct hardware or network access is needed.
+          # All IPC is D-Bus and BLE goes via BlueZ, so no direct hardware or network access.
           commonServiceConfig = {
             Restart = "on-failure";
             RestartSec = 5;
 
-            # -- Filesystem ------------------------------------------------
             NoNewPrivileges = true;
             ProtectSystem = "strict";
             ProtectHome = "read-only";
             PrivateTmp = true;
             UMask = "0077";
 
-            # -- Kernel ----------------------------------------------------
             ProtectClock = true;
             ProtectHostname = true;
             ProtectKernelLogs = true;
@@ -187,21 +180,17 @@
             ProtectKernelModules = true;
             ProtectControlGroups = true;
 
-            # -- Capabilities & syscalls -----------------------------------
             CapabilityBoundingSet = "";
             SystemCallArchitectures = "native";
-            # @system-service whitelist minus privilege-escalation and resource-control families a notification forwarder doesn't need.
             SystemCallFilter = [
               "@system-service"
               "~@privileged"
               "~@resources"
             ];
 
-            # -- Network ---------------------------------------------------
-            # D-Bus = AF_UNIX; add AF_NETLINK/AF_BLUETOOTH if upstream ever opens sockets directly.
+            # Add AF_NETLINK/AF_BLUETOOTH if upstream ever opens sockets directly.
             RestrictAddressFamilies = [ "AF_UNIX" ];
 
-            # -- Misc ------------------------------------------------------
             RestrictRealtime = true;
             LockPersonality = true;
             MemoryDenyWriteExecute = true; # safe for CPython (no JIT)
@@ -209,11 +198,10 @@
             RestrictSUIDSGID = true;
             RemoveIPC = true;
 
-            # Flush Python output to the journal immediately.
             Environment = [ "PYTHONUNBUFFERED=1" ];
           };
 
-          # Helper: build a systemd *user* service; partOf ties dependents to the root advertising service so one stop tears everything down, and only the root carries wantedBy.
+          # partOf ties dependents to the root advertising service so one stop tears everything down.
           mkAncsService =
             name:
             {
@@ -309,7 +297,7 @@
 
             services.dbus.packages =
               let
-                # dbus-broker doesn't accept the `*_prefix` attributes, so name each service explicitly (from upstream advertising/observer main.py).
+                # dbus-broker doesn't accept the `*_prefix` attributes, so each service is named explicitly.
                 dbusConf = pkgs.writeTextDir "share/dbus-1/system.d/ancs4linux.conf" ''
                   <!DOCTYPE busconfig PUBLIC
                     "-//freedesktop//DTD D-BUS Bus Configuration 1.0//EN"
@@ -372,7 +360,6 @@
               {
                 ancs4linux-advertising = mkAncsService "Advertising" {
                   execStart = bin "ancs4linux-advertising";
-                  # Wait for both the D-Bus session bus *and* BlueZ.
                   after = [
                     "dbus.service"
                     "bluetooth.target"
@@ -395,7 +382,6 @@
                   extraServiceConfig = {
                     RemainAfterExit = true;
                     ExecStartPre = "${pkgs.coreutils}/bin/sleep ${toString cfg.setupDelay}";
-                    # Don't let a stuck adapter hang the service manager for the default 90 s.
                     TimeoutStartSec = 30;
                   };
                 };

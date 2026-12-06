@@ -8,15 +8,14 @@
   sops.secrets."bw/master_password" = {
     sopsFile = ../../../../secrets/home/bitwarden.yaml;
     key = "master_password";
-    # Readable by stefan so pinentry-smart can serve `rbw unlock` non-interactively; the service
-    # itself reads via LoadCredential as root.
+    # For pinentry-smart's non-interactive `rbw unlock`.
     owner = "stefan";
     mode = "0400";
   };
   sops.secrets."bw/email" = {
     sopsFile = ../../../../secrets/home/bitwarden.yaml;
     key = "email";
-    # Readable by stefan for the rbw-config home-manager activation.
+    # For the rbw-config home-manager activation.
     owner = "stefan";
     mode = "0400";
   };

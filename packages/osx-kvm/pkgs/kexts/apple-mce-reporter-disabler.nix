@@ -1,4 +1,5 @@
-# Plist-only kext (RehabMan, GPLv2) whose IOKitPersonalities steal Apple's MCE matching to keep AppleIntelMCEReporter off non-ECC guest RAM, generated inline to avoid depending on third-party hosts.
+# Plist-only kext (RehabMan, GPLv2), generated inline to avoid depending on third-party hosts. Its
+# personalities out-match AppleIntelMCEReporter, which panics on MacPro7,1 with non-ECC guest RAM.
 
 { writeText, runCommand }:
 

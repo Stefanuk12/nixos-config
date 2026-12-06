@@ -12,5 +12,6 @@
     ./claude_desktop.nix
     ./nixfmt.nix
     ./latex.nix
+    ./ida.nix
   ];
 }

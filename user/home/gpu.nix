@@ -6,9 +6,8 @@ in
 {
   home.sessionVariables = gpuEnv.igpu;
 
-  # hm-session-vars.sh only reaches login shells, but launcher-started apps are systemd scopes
-  # under the user manager, so they miss the pin entirely and a Chromium app loads
-  # libEGL_nvidia, which holds the dGPU's render node and blocks dgpu-disable.
+  # Launcher-started apps are user-manager scopes that never see hm-session-vars.sh; unpinned, a
+  # Chromium app loads libEGL_nvidia, holds the dGPU's render node and blocks dgpu-disable.
   systemd.user.sessionVariables = gpuEnv.igpu;
 
   home.packages = [

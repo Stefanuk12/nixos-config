@@ -1,5 +1,4 @@
-# Plain Office VM: no hardening, GPU passthrough, pinning, hugepages or governor. inputs/pkgs are
-# unused but kept in the signature for consistency with the other VMs.
+# inputs is unused but kept for signature consistency with the other VMs.
 
 { inputs, pkgs }:
 
@@ -14,16 +13,16 @@
     cores = 4;
     threads = 2;
     clusters = 1;
-    # No pinTo / hostCores: let the host scheduler place vCPUs.
     features = {
       require = [ "svm" "topoext" ];
       disable = [ ];
     };
   };
 
+  # Stock QEMU needs stock OVMF (see mkGamingVM.nix).
   firmware = {
-    code = "/var/lib/barely-metal/firmware/OVMF_CODE.fd";
-    varsTemplate = "/var/lib/barely-metal/firmware/OVMF_VARS.fd";
+    code = "${pkgs.OVMFFull.fd}/FV/OVMF_CODE.fd";
+    varsTemplate = "${pkgs.OVMFFull.fd}/FV/OVMF_VARS.ms.fd";
     varsPath = /var/lib/libvirt/qemu/nvram/win11-office_VARS.fd;
     secureBoot = true;   # Windows 11 requirement
   };
@@ -61,8 +60,7 @@
     pciBus = 10;
   };
 
-  # Autostarts at boot, so it cannot use the pipewire backend: /run/user/1000 does not exist yet
-  # and qemu aborts the domain. Parsec captures inside the guest, which only needs a sound card.
+  # Not pipewire, which ties the VM to a logged-in session; Parsec captures in-guest anyway.
   audio.backend = "spice";
 
   tpm = true; # Windows 11 requirement
@@ -70,8 +68,7 @@
 
   governor.enable = false;
 
-  # mkWindowsVM only emits <vcpu count> when pinning, but <topology> always declares cores×threads,
-  # so state the total (4×2) or libvirt rejects the mismatch.
+  # mkWindowsVM only emits <vcpu> when pinning, but libvirt rejects a count that mismatches <topology>.
   extraAttrs = {
     vcpu = { placement = "static"; count = 8; };
   };

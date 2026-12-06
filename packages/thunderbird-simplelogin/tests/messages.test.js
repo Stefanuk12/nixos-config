@@ -1,5 +1,3 @@
-// The pure parts of lib/messages.js: the header surgery that puts real recipients back into the
-// Sent copy, plus parseAddressList.
 const fs = require("fs");
 const path = require("path");
 

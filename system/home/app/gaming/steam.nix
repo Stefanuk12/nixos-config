@@ -10,8 +10,7 @@ in
     (gpuEnv.onDgpu pkgs pkgs.lutris)
   ];
 
-  # powersave mid-game causes frame drops.
-  powerManagement.cpuFreqGovernor = "performance";
+  powerManagement.cpuFreqGovernor = "performance"; # powersave drops frames mid-game
 
   programs.gamescope = {
     enable = true;
@@ -20,15 +19,14 @@ in
 
   programs.gamemode = {
     enable = true;
-    # pin_cores confines games to the V-Cache CCD on the 9950X3D, so Wine fails any
-    # SetThreadAffinityMask covering all cores; Elden Ring's Wwise init dies on that.
+    # Confining games to the V-Cache CCD makes Wine fail all-core SetThreadAffinityMask (Elden Ring).
     settings.cpu.pin_cores = "no";
   };
 
   programs.steam = {
     enable = true;
 
-    # Games inherit the FHS env, so this covers the whole library without per-appid launch options.
+    # Games inherit the FHS env, so no per-appid launch options are needed.
     package = pkgs.steam.override {
       extraProfile = gpuEnv.preferDgpu;
       extraEnv.LD_AUDIT = "${sls}/library-inject.so:${sls}/SLSsteam.so";

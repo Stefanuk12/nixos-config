@@ -54,7 +54,7 @@ in
     settings.MaxAuthTries = 3;
     settings.ClientAliveInterval = 300;
     settings.ClientAliveCountMax = 2;
-    # Post-quantum only: ML-DSA keys for logins and the host, ML-KEM/sntrup key exchange.
+    # Post-quantum only.
     settings.PubkeyAcceptedAlgorithms = "ssh-mldsa44-ed25519,ssh-mldsa44-ed25519-cert";
     settings.HostKeyAlgorithms = "ssh-mldsa44-ed25519,ssh-mldsa44-ed25519-cert";
     settings.KexAlgorithms = [
@@ -62,8 +62,7 @@ in
       "sntrup761x25519-sha512"
       "sntrup761x25519-sha512@openssh.com"
     ];
-    # The Oracle server only accepts SSH from here, so this is the post-quantum hop to it
-    # (ProxyJump). Forwarding stays off for everyone else and goes nowhere else.
+    # ProxyJump hop to the Oracle server, which only accepts SSH from here.
     extraConfig = ''
       Match User stefan
         AllowTcpForwarding local

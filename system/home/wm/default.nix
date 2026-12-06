@@ -7,6 +7,7 @@ in
   imports = [
     ./hyprland.nix
     ./login.nix
+    ./gpu_session.nix
     ./sunshine_greeter.nix
   ];
 
@@ -21,9 +22,8 @@ in
     }
   );
 
-  # Games render on the dGPU but the iGPU composites and scans out every one of their frames, and
-  # that load is bursty enough that amdgpu's `auto` governor keeps parking sclk at 600MHz and then
-  # being slammed to 100% busy. The resulting oscillation is the stutter at high refresh rates.
+  # The iGPU scans out every dGPU game frame; on `auto` amdgpu oscillates between 600MHz and 100%
+  # busy, which stutters at high refresh rates.
   systemd.services.igpu-performance = {
     description = "Pin the iGPU to its top DPM state";
     wantedBy = [ "multi-user.target" ];

@@ -8,11 +8,8 @@ import definePlugin, { OptionType } from "@utils/types";
 import { findByPropsLazy, findStoreLazy } from "@webpack";
 import { PopoutWindowStore, SelectedChannelStore, UserStore } from "@webpack/common";
 
-// openCallTilePopout(channelId, participantId) is the path the tile's own "Pop Out" button takes:
-// it dispatches CALL_TILE_POPOUT_WINDOW_OPEN, and the window opens under the key
-// `DISCORD_CALL_TILE_POPOUT_${channelId}_${participantId}` — one OS window per person, which is
-// what lets the Hyprland side drop each into its own corner. Vesktop only honours a popout whose
-// frame name starts with DISCORD_, hence the prefix; match on the tail rather than assume it.
+// Same path as the tile's "Pop Out" button: one window per person, keyed
+// DISCORD_CALL_TILE_POPOUT_<channel>_<participant> (Vesktop needs the DISCORD_ prefix).
 const CallPopouts = findByPropsLazy("openCallTilePopout", "openChannelCallPopout");
 const ChannelRTCStore = findStoreLazy("ChannelRTCStore");
 
@@ -36,9 +33,7 @@ const settings = definePluginSettings({
     }
 });
 
-// Participants we opened a window for, and ones whose window the user closed by hand: reopening
-// those on the next store change would make the close button useless. A camera going off clears
-// the grudge, so turning it back on pops out again.
+// `dismissed`: closed by hand, so don't reopen until their camera goes off and on again.
 const opened = new Set<string>();
 const dismissed = new Set<string>();
 
@@ -88,8 +83,7 @@ function sync() {
     }
 }
 
-// Both stores churn during a call (speaking flags, volume, layout), so coalesce; Discord also
-// needs a beat after a camera comes up before the participant is in the video list.
+// Coalesce store churn; participants also show up in the video list a beat after their camera.
 let timer: ReturnType<typeof setTimeout> | undefined;
 const schedule = () => {
     clearTimeout(timer);

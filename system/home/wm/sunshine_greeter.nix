@@ -2,24 +2,19 @@
 
 let
   cfg = config.services.sunshineGreeter;
-  greeter = config.programs.noctalia-greeter;
+  greeter = config.services.displayManager.noctalia-greeter;
   stateDir = "/var/lib/sunshine-greeter";
 
-  # Sunshine derives a whole block from this (base-5, base, base+1, base+21 TCP; base+9..+21 UDP),
-  # so it has to clear the user session's 47984-48010 — both instances exist for a moment during
-  # the handover from greeter to session.
+  # Sunshine uses base-5..base+21, which must clear the user session's 47984-48010: both instances
+  # overlap briefly during the handover.
   basePort = 47929;
 
   configFile = (pkgs.formats.keyValue { }).generate "sunshine-greeter.conf" {
     sunshine_name = "home (login screen)";
     port = basePort;
-    # The greeter's own compositor implements no wlr-screencopy, so the Wayland path Sunshine picks
-    # by default has nothing to attach to. KMS reads the scanout framebuffer instead and needs no
-    # cooperation from the compositor — which is what services.sunshine.capSysAdmin is for.
+    # The greeter compositor has no wlr-screencopy; KMS needs services.sunshine.capSysAdmin.
     capture = "kms";
-    # CSRF protection trusts only localhost by default, so every POST from the tailnet — entering
-    # the pairing PIN included — is rejected with a 409. Reaching this instance over the tailnet is
-    # the entire point of it, and it is not on br0, so there is no other origin to allow.
+    # CSRF trusts only localhost by default, so tailnet POSTs (pairing PIN included) get a 409.
     csrf_allowed_origins = "https://100.95.213.102:${toString (basePort + 1)},https://home:${toString (basePort + 1)}";
     file_state = "${stateDir}/state.json";
     credentials_file = "${stateDir}/credentials.json";
@@ -39,8 +34,7 @@ let
           kill "$sunshine_pid" 2>/dev/null || true
         fi
       }
-      # greetd kills this wrapper on login; without this Sunshine outlives it, holds the state file
-      # open and keeps its ports bound against the next greeter.
+      # greetd kills this wrapper on login; otherwise Sunshine outlives it and keeps its ports bound.
       trap stop_sunshine EXIT TERM INT
 
       # noctalia-greeter-session pins XDG_RUNTIME_DIR to this, and its compositor takes wayland-0.
@@ -72,12 +66,9 @@ in
   config = lib.mkIf cfg.enable {
     services.greetd.settings.default_session.command = lib.getExe session;
 
-    # uinput to inject input, video/render for the DRM nodes KMS capture and VAAPI encoding need.
     users.users.greeter.extraGroups = [ "uinput" "video" "render" ];
 
-    # Pairing and the web-UI password live here, separate from the user session's Sunshine, so a
-    # compromise of the login-screen instance does not carry over. Survives disabling this module,
-    # so re-enabling does not mean pairing again.
+    # Separate from the user session's Sunshine so a compromise of this instance doesn't carry over.
     systemd.tmpfiles.settings."10-sunshine-greeter".${stateDir}.d = {
       user = "greeter";
       group = "greeter";

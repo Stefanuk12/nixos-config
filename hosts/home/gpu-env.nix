@@ -1,7 +1,5 @@
-# Which GPU an app's EGL/Vulkan/GLX loader is allowed to see. The Vulkan loader opens every ICD it
-# finds, so leaving nvidia_icd.json visible is enough for a Chromium app to pin the dGPU's render
-# node for its whole lifetime, which blocks the rmmod in dgpu-disable. Desktop apps therefore get
-# mesa only and games opt back in.
+# The Vulkan loader opens every visible ICD, so a Chromium app that sees nvidia_icd.json pins the
+# dGPU's render node and blocks the rmmod in dgpu-disable. Desktop apps get mesa only; games opt in.
 let
   hw = import ./hardware-profile.nix;
 
@@ -24,14 +22,13 @@ let
     __NV_PRIME_RENDER_OFFLOAD = "1";
     __NV_PRIME_RENDER_OFFLOAD_PROVIDER = "NVIDIA-G0";
     __VK_LAYER_NV_optimus = "NVIDIA_only";
-    # ICD order alone doesn't do it: the MESA device-select layer moves the Wayland compositor's GPU
-    # (the iGPU) to index 0, and apps that take the first device then land there — SteamVR's 496.
+    # ICD order isn't enough: mesa's device-select layer puts the compositor's iGPU at index 0, and
+    # apps that take the first device land there (SteamVR's 496).
     MESA_VK_DEVICE_SELECT = builtins.head hw.dgpu.deviceIds;
   };
 
-  # Guarded because the dGPU sits on vfio-pci most of the time, and __GLX_VENDOR_LIBRARY_NAME=nvidia
-  # with no bound card fails outright rather than falling back. The glob stays literal when nothing
-  # matches, so [ -e ] is false and the app quietly runs on the iGPU.
+  # The dGPU is usually on vfio-pci, and __GLX_VENDOR_LIBRARY_NAME=nvidia with no bound card fails
+  # instead of falling back. An unmatched glob stays literal, so [ -e ] is false and the iGPU is used.
   preferDgpu = ''
     for _dgpu in /sys/bus/pci/drivers/nvidia/0000:*; do
       if [ -e "$_dgpu" ]; then
@@ -48,8 +45,7 @@ in
 
   dgpuEgl = dgpu.__EGL_VENDOR_LIBRARY_FILENAMES;
 
-  # Only the dGPU, unlike `dgpu` above which merely prefers it: Monado's direct mode needs the
-  # headset's GPU to be the one Vulkan device it sees.
+  # Monado's direct mode needs the headset's GPU to be the only Vulkan device it sees.
   dgpuOnly.VK_DRIVER_FILES = nvidiaVk;
 
   igpu = {

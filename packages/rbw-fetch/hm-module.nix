@@ -7,7 +7,6 @@ let
 
   rbw = "${pkgs.rbw}/bin/rbw";
 
-  # Same protocol-aware pinentry as the NixOS module.
   pinentrySmart = import ./pinentry-smart.nix { inherit pkgs; };
 
   secretOpts = { name, config, ... }: {
@@ -117,7 +116,6 @@ let
 
         ${secret.script}
 
-        # outputPath may contain $XDG_RUNTIME_DIR etc.; let the shell expand it.
         chmod ${secret.mode} "$OUT"
       '';
     };

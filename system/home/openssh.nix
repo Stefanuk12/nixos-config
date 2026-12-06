@@ -1,12 +1,10 @@
 { ... }:
 
 {
-  # hydenix used to enable this. Beyond remote access, sops-nix derives its decryption key from
-  # the ed25519 host key *only when this is on* — with it off, sops.age.sshKeyPaths evaluates to
-  # [] and every secret fails to decrypt with "0 successful groups required, got 0".
+  # sops-nix only derives sshKeyPaths from the host key while this is on; off, every secret fails
+  # with "0 successful groups required, got 0".
   services.openssh.enable = true;
 
-  # Pinned rather than inherited, so toggling sshd can never silently break secret decryption
-  # again. The host key itself is unchanged, so existing secrets still decrypt.
+  # Pinned so toggling sshd can't break decryption.
   sops.age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];
 }

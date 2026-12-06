@@ -1,4 +1,4 @@
-# Module-managed pinentry that reads SETDESC/SETPROMPT to route client__id → $PINENTRY_CLIENT_ID_FILE, client__secret → $PINENTRY_CLIENT_SECRET_FILE, and anything else → $PINENTRY_PASSWORD_FILE.
+# Answers rbw's prompts non-interactively, picking the file by the preceding SETDESC/SETPROMPT.
 { pkgs }:
 
 pkgs.writeShellScriptBin "pinentry-smart" ''
@@ -22,7 +22,7 @@ pkgs.writeShellScriptBin "pinentry-smart" ''
             *)             val=$(cat "''${PINENTRY_PASSWORD_FILE:?}") ;;
           esac
           printf 'D %s\nOK\n' "$val"
-          # Reset for the next prompt cycle (rbw register asks twice in one session).
+          # rbw register asks twice in one session.
           state="master"
           ;;
         BYE) echo "OK"; exit 0 ;;

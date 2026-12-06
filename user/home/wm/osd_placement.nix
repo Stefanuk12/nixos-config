@@ -3,14 +3,9 @@
 let
   mainMonitor = config.userSettings.mainMonitor;
 
-  # noctalia's config.toml is a read-only store symlink, but it merges an app-writable
-  # settings.toml from its state dir on top ("sidecar wins") and inotify-watches it, so that file
-  # is the only supported way to move these at runtime. It also holds whatever the settings UI has
-  # saved, hence tomlkit rather than truncating it.
-  #
-  # Both osd and notification are moved together: the bare media keys route through spotify-osd
-  # -> notify-send, which is a notification rather than an OSD, and the two have separate
-  # monitor lists.
+  # The state-dir settings.toml (merged over the store config, inotify-watched) is the only runtime
+  # override; it also holds settings-UI saves, hence tomlkit. notification moves too because the
+  # bare media keys' popup (spotify-osd) is a notification, not an OSD.
   placer = pkgs.writers.writePython3Bin "noctalia-osd-place"
     {
       libraries = [ pkgs.python3Packages.tomlkit ];
@@ -61,8 +56,7 @@ let
                   continue
               if (client.get("fullscreen") or 0) >= 2:
                   return True
-              # Gated on floating: a lone *tiled* window also fills its output, which would
-              # otherwise read as fullscreen on every single-window workspace.
+              # Floating only: a lone tiled window also fills its output.
               size = client.get("size") or [0, 0]
               if client.get("floating") and size[0] >= width and size[1] >= height:
                   return True
@@ -71,8 +65,7 @@ let
 
       def pick(monitors, clients):
           """MAIN unless something covers it, in which case the first uncovered output."""
-          # Not focus-following: every write costs a full noctalia config reload, and focus
-          # changes far more often than coverage does.
+          # Not focus-following: every write costs a full noctalia config reload.
           usable = [m for m in monitors if not m.get("disabled")]
           if not usable:
               return None
@@ -125,9 +118,8 @@ let
           if not retarget(read(), name):
               return False
 
-          # noctalia 5.0.0 tears its OSD surfaces down and rebuilds them whenever a config
-          # reload changes osd.monitors, and the rebuilt ones carry no hide timer — an OSD
-          # that happens to be on screen at that moment stays up forever. Let it finish.
+          # noctalia 5.0.0 rebuilds OSD surfaces when osd.monitors changes, without a hide timer:
+          # an OSD on screen at that moment stays up forever. Let it finish.
           deadline = time.monotonic() + OSD_WAIT
           while osd_on_screen() and time.monotonic() < deadline:
               time.sleep(OSD_POLL)

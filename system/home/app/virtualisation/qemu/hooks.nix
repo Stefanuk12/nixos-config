@@ -1,10 +1,9 @@
 { lib, pkgs, ... }:
 
 let
-  # Same file the VM builders read for emulatorpin/iothreadpin, so the hook can't drift.
   pinning = import ../libvirt/lib/pinning.nix;
-  hostCores = pinning.hostCores; # host slice while a pinned VM runs
-  allCores = pinning.allCores; # restored to the host when the VM stops
+  hostCores = pinning.hostCores;
+  allCores = pinning.allCores;
 in
 {
   systemd.services."libvirt-nosleep@" = {
@@ -27,7 +26,6 @@ in
           object=$1
           command=$2
 
-          # Only the pinned VMs isolate host slices; unpinned guests leave the host on all cores.
           case "$object" in
             win11-base|win11-rblx|win11-rblx-2|gaming|osx-kvm-gpu) pinned=1 ;;
             *) pinned=0 ;;
@@ -51,7 +49,7 @@ in
       }
     );
 
-    # On-demand 2MB hugepages can't allocate on a fragmented host. Both steps are non-destructive.
+    # On-demand 2MB hugepages can't allocate on a fragmented host.
     "hugepage-defrag" = lib.getExe (
       pkgs.writeShellApplication {
         name = "qemu-hugepage-defrag";

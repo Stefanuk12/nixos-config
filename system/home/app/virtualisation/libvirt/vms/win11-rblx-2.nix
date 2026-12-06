@@ -1,6 +1,4 @@
-# Second Roblox VM: win11-rblx with its own uuid/MAC/vars/disk/serial. Shares CPU pinning and
-# Looking Glass, so don't co-run. Create the disk with
-# `cp --reflink=auto win11-rblx.qcow2 win11-rblx-2.qcow2`.
+# Disk: `cp --reflink=auto win11-rblx.qcow2 win11-rblx-2.qcow2`.
 
 { config, pkgs }:
 

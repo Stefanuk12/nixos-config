@@ -1,8 +1,5 @@
-# petrovic.foo: the Leptos server from github:Stefanuk12/petrovic_foo, proxied to by nginx.
-#
-# The site isn't built here. Its CI builds it, signs the closure, `nix copy`s it in as `deploy`
-# and points the profile below at it, so a site update needs no system rebuild. `deploy` isn't a
-# trusted Nix user; the store only accepts its paths because they carry the CI's signature.
+# Not built here: github:Stefanuk12/petrovic_foo's CI signs the closure, `nix copy`s it in as the
+# untrusted `deploy` user and points the profile below at it, so updates need no rebuild.
 { pkgs, ... }:
 
 let

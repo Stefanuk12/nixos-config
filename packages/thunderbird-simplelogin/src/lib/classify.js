@@ -1,14 +1,11 @@
 "use strict";
 
-// Turns a From address into one of the states the rest of the add-on renders and acts on. Pure
-// functions only, so the popup and background page classify the same snapshot identically.
+// Pure, so the popup and background page classify the same snapshot identically.
 globalThis.SLClassify = (() => {
   const PREFIX_RE = /^[0-9a-z._-]+$/;
 
-  // Recognised so an already-wrapped recipient is never wrapped twice.
   const REVERSE_ALIAS_RE = /^(ra|reply)\+[^@]+@/i;
 
-  // Handles `a@b.c`, `Name <a@b.c>` and `"Last, First" <a@b.c>`.
   function parseAddress(value) {
     if (!value) return "";
     const raw = String(value).trim();
@@ -17,7 +14,6 @@ globalThis.SLClassify = (() => {
     return addr.includes("@") ? addr.toLowerCase() : "";
   }
 
-  // Display name in `Name <a@b.c>`, or "" for a bare address.
   function parseDisplayName(value) {
     if (!value) return "";
     const raw = String(value).trim();
@@ -27,8 +23,6 @@ globalThis.SLClassify = (() => {
 
   const isReverseAlias = (address) => REVERSE_ALIAS_RE.test(address || "");
 
-  // Commas separate only outside quotes and angle brackets: `"Doe, John" <a@b.c>, x@y.z` is two
-  // recipients, not three.
   function parseAddressList(value) {
     if (!value) return [];
 
@@ -52,9 +46,7 @@ globalThis.SLClassify = (() => {
     return parts.map(parseAddress).filter(Boolean);
   }
 
-  // Longest suffix from /api/v5/alias/options that `address` ends with, whose remaining prefix is
-  // legal. Longest wins, matching SimpleLogin. Premium-only suffixes are skipped for free accounts
-  // because the create call would fail.
+  // Longest suffix wins, matching SimpleLogin.
   function matchSuffix(address, suffixes, { isPremium = true } = {}) {
     if (!address || !Array.isArray(suffixes)) return null;
 
@@ -71,9 +63,6 @@ globalThis.SLClassify = (() => {
     return best;
   }
 
-  // -> { state, address, label, detail, alias?, candidate? }, state being one of:
-  //   no-key | stale (no usable snapshot) | not-alias | alias | alias-disabled (mail is dropped)
-  //   will-create | can-create (auto-create off, needs a click) | cannot-create (out of quota)
   function classify(address, snapshot, settings, displayName = "") {
     const base = { address, displayName, alias: null, candidate: null };
 
@@ -129,8 +118,7 @@ globalThis.SLClassify = (() => {
       };
     }
 
-    // The display name typed into From becomes the alias's name, which is what recipients see. A
-    // bare address deliberately means no name — that's how you ask for an unnamed alias.
+    // A bare address deliberately means an unnamed alias.
     const candidate = { prefix: match.prefix, suffix: match.suffix, address, name: displayName };
     const named = displayName ? ` with the display name "${displayName}"` : " with no display name";
 

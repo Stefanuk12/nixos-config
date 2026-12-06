@@ -18,7 +18,7 @@
   home.username = username;
   home.homeDirectory = "/home/" + username;
 
-  # Don't change without reading the release notes. 25.05 because hydenix used to force it.
+  # hydenix forced 25.05.
   home.stateVersion = "25.05";
 
   home.packages = with pkgs; [

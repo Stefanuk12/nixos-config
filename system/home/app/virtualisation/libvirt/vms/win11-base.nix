@@ -1,5 +1,3 @@
-# Base-image VM (16G, evdev input passthrough for first install) via ../lib/mkGamingVM.nix.
-
 { config, pkgs }:
 
 import ../lib/mkGamingVM.nix { inherit config pkgs; } {
@@ -11,11 +9,10 @@ import ../lib/mkGamingVM.nix { inherit config pkgs; } {
 
   memory = 16;
 
-  # Needed on first install, or when Looking Glass Host isn't on the guest yet. by-id paths only —
-  # eventN numbers shift with probe order across reboots and replugs.
+  # For when Looking Glass Host isn't on the guest yet. by-id only: eventN shifts across reboots.
   evdev = [
-    { dev = "/dev/input/by-id/usb-Razer_Razer_BlackWidow_V4_75_-event-kbd"; }  # keyboard
-    { dev = "/dev/input/by-id/usb-Razer_Razer_Viper_V3_Pro-event-mouse";       # mouse
+    { dev = "/dev/input/by-id/usb-Razer_Razer_BlackWidow_V4_75_-event-kbd"; }
+    { dev = "/dev/input/by-id/usb-Razer_Razer_Viper_V3_Pro-event-mouse";
       grab = "all"; grabToggle = "ctrl-ctrl"; repeat = true; }
   ];
 }

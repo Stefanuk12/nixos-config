@@ -1,19 +1,16 @@
 args@{ pkgs, osxKvm, ... }:
 
 let
-  # No GPU passthrough: macOS has no driver for the RTX 5080 (NVIDIA support ended at
-  # Kepler/Pascal), so this guest runs on mkMacOSVM's emulated vmvga + SPICE. To restore it you
-  # need a macOS-supported AMD card (Polaris/Vega/Navi): re-add `hostdevs` (bus = hw.dgpu.busInt,
-  # functions 0 and 1) with a freshly dumped VBIOS, set `spoofGpu` to that card's device id, set
-  # `videos = [ { model.type = "none"; } ]`, and re-import hardware-profile.nix for `hw`.
+  # No passthrough: macOS has no RTX 5080 driver. With a supported AMD card, re-add `hostdevs`
+  # (bus = hw.dgpu.busInt, functions 0 and 1, fresh VBIOS), `spoofGpu`, and
+  # `videos = [ { model.type = "none"; } ]`.
 
-  # OpenCorePkg 1.0.4 repackaged with curated HFS+/partition drivers. overrideScope shadows the
-  # function-arg osxKvm.
+  # overrideScope shadows the function-arg osxKvm.
   osxKvm = args.osxKvm.overrideScope (final: prev: {
     opencore = prev.opencore.override { source = "darwinOCPkg"; };
   });
 
-  # mkMacOSVM/mkImage want `drivers` as a sibling arg, so pull it back out of the profile.
+  # mkImage wants `drivers` as a sibling arg, not in the profile.
   inherit (profile) drivers;
 
   ssdtEcUsbx = pkgs.fetchurl {
@@ -166,8 +163,8 @@ let
       ];
       Quirks = {
         ForceSecureBootScheme = true; # x86 SB matches Apple's verifier
-        PanicNoKextDump = true; # reduce panic-log noise
-        PowerTimeoutKernelPanic = true; # Catalina+ power-state panic fix
+        PanicNoKextDump = true;
+        PowerTimeoutKernelPanic = true;
         ProvideCurrentCpuInfo = true; # avoid hypervisor-mismatch panic
       };
       Emulate.MaxKernel = "29.99.99";
@@ -201,14 +198,13 @@ let
     };
   };
 
-  # Top-level so domains.nix's qemu hook can read `m.pin` for governor switching.
+  # Exported so domains.nix's governor hook can read it.
   pin = import ../lib/pinning.nix;
 
   vm = (import ../lib/mkMacOSVM.nix { inherit pkgs osxKvm; }) {
     inherit profile plistOverrides drivers;
     name = "osx-kvm-gpu";
     uuid = "9a8f7c3e-2d4b-4a1c-9e6f-5b0c1d2e3f4b";
-    # DarwinKVM's reference XML shape; CPU model and <loader>/<nvram> stay OSX-KVM.
     darwinKvmStyle = true;
     memory = 16384;
     topology = {

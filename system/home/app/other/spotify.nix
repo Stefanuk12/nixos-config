@@ -1,7 +1,6 @@
 { ... }:
 
-# The package itself is Home Manager's, via spicetify.nix — only the Spotify Connect discovery
-# ports need root.
+# The package is in Home Manager (spicetify.nix); only the Connect discovery ports need root.
 {
   networking.firewall.allowedTCPPorts = [ 57621 ];
   networking.firewall.allowedUDPPorts = [ 5353 ];

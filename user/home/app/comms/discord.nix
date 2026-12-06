@@ -1,8 +1,7 @@
 { lib, pkgs, ... }:
 
 let
-  # Vencord with the local plugins dropped into src/userplugins in preBuild. They add no npm deps,
-  # so the pnpmDeps cache is untouched.
+  # The plugins add no npm deps, so pnpmDeps is untouched.
   userplugins = {
     streamerModeOverride = ./streamer-mode-override;
     autoPopoutCameras = ./auto-popout-cameras;
@@ -21,10 +20,7 @@ in
 {
   programs.vesktop.enable = true;
 
-  # Vesktop's system-Vencord path, so it loads the patched build instead of self-managing Vencord.
-  # Both are needed: the module re-overrides the package with
-  # `withSystemVencord = cfg.vencord.useSystem`, so setting it here alone is silently undone and
-  # the vencord argument below goes unused.
+  # Both needed: the module re-overrides with `withSystemVencord = cfg.vencord.useSystem`.
   programs.vesktop.vencord.useSystem = true;
   programs.vesktop.package = pkgs.vesktop.override {
     withSystemVencord = true;
@@ -48,6 +44,7 @@ in
   programs.vesktop.vencord.settings = {
     plugins = {
       Experiments.enabled = true;
+      AddAttachments.enabled = true;
       CallTimer.enabled = true;
       ClearURLs.enabled = true;
       ExpressionCloner.enabled = true;
@@ -57,6 +54,7 @@ in
       FixYoutubeEmbeds.enabled = true;
       ForceOwnerCrown.enabled = true;
       GifPaste.enabled = true;
+      GifProviderSwitcher.enabled = true;
       ImageLink.enabled = true;
       ImageZoom.enabled = true;
       MessageLogger = {

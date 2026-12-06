@@ -1,6 +1,4 @@
-# MacPro7,1 SMBIOS profile pairing the SMBIOS values with the kexts needed to avoid panics under this product name: AppleMCEReporterDisabler (else AppleIntelMCEReporter panics on non-ECC guest RAM, board-id Mac-27AD2F918AE68F61), an AppleTyMCEDriver block (same reason, different driver), and CryptexFixup for kernel ≥ 22 (Ventura+ won't boot under MP7,1 SMBIOS without the cryptex stage check).
-#
-# Serial / MLB / UUID / ROM are macserial placeholders — replace per-host so installs don't collide on Apple ID.
+# Serial / MLB / UUID / ROM are macserial placeholders: replace per host so installs don't collide on Apple ID.
 
 { kexts }:
 

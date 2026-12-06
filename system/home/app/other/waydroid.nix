@@ -3,14 +3,13 @@
 let
   androidNet = "192.168.240.0/24";
   androidGw = "192.168.240.1";
-  piaBrHost = "192.168.15.5"; # host side of vpn-confinement transit bridge
-  piaBrNetns = "192.168.15.1"; # netns side
+  piaBrHost = "192.168.15.5";
+  piaBrNetns = "192.168.15.1";
   rtTable = "200";
   waydroidDev = "sys-subsystem-net-devices-waydroid0.device";
 in
 {
-  # waydroid-net.sh defaults to legacy xtables, which this kernel lacks: flip to nft, absolute-path
-  # the nft calls, and scope the host masquerade to skip pia-netns traffic.
+  # waydroid-net.sh defaults to legacy xtables, which this kernel lacks; the masquerade must skip pia-br.
   nixpkgs.overlays = [
     (final: prev: {
       waydroid = prev.waydroid.overrideAttrs (old: {
@@ -35,13 +34,11 @@ in
     android-tools
   ];
 
-  # Route Android's bridge traffic through the pia netns: transit veth, source-route waydroid0's
-  # subnet, NAT out pia0. The "to <androidNet> lookup main" rule is load-bearing — without it the
-  # host's ${androidGw} replies match the source-route and break dnsmasq/DHCP.
+  # The "to <androidNet> lookup main" rule is load-bearing: without it the host's ${androidGw}
+  # replies match the source-route and break dnsmasq/DHCP.
   systemd.services.waydroid-pia-route = {
     description = "Route Android bridge traffic through pia netns";
-    # waydroid0 appears only once a session runs, not merely while the container is up: hang off
-    # the device unit, or multi-user.target waits out the whole poll for a link that never comes.
+    # waydroid0 only exists while a session runs; hanging off multi-user.target would stall boot.
     after = [ "pia.service" waydroidDev ];
     requires = [ "pia.service" ];
     bindsTo = [ waydroidDev ];

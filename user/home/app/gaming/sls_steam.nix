@@ -1,9 +1,7 @@
 { lib, pkgs, ... }:
 
 let
-  # Adding a game is one entry here: its Steam AppId, its directory under $HOME, and the
-  # binary inside it. The launcher, desktop entry, shortcut settings and SLSsteam config all
-  # follow from this. Set netsock for games whose multiplayer runs on SteamNetworkingSockets.
+  # netsock: for games whose multiplayer runs on SteamNetworkingSockets.
   games = {
     valheim = {
       appId = 892970;
@@ -16,9 +14,8 @@ let
   titleOf = g: baseNameOf g.dir;
   appIds = lib.mapAttrsToList (_: g: g.appId) games;
 
-  # The game's in-process steamclient rejects the Spacewar relay certificate FakeAppIds hands
-  # it, so every connection fails with "Cert is not authorized for appid <real>, only 480".
-  # This audit library patches that one check. Never set it on a game with anti-cheat.
+  # Patches steamclient's "Cert is not authorized for appid <real>, only 480" rejection of the
+  # FakeAppIds Spacewar relay cert. Never use on a game with anti-cheat.
   netsock = pkgs.stdenv.mkDerivation {
     pname = "steamnetsock-patch";
     version = "0-unstable-2026-07-01";
@@ -43,9 +40,8 @@ let
       "SteamGameId=${toString g.appId}"
     ];
 
-  # Must be spawned inside the Steam client's own bwrap sandbox: SLSsteam reads
-  # /proc/<pid>/{exe,environ} of every connecting process for FakeAppIds, and anything started
-  # outside that user namespace is unreadable, so the mapping silently never applies.
+  # Must run inside Steam's bwrap sandbox: SLSsteam reads /proc/<pid>/{exe,environ} for
+  # FakeAppIds, which is unreadable from outside that user namespace.
   mkLauncher =
     name: g:
     pkgs.writeShellScriptBin name ''
@@ -83,8 +79,7 @@ let
     )
   );
 
-  # Steam caches every app's official art once AdditionalApps puts it in the library, so the
-  # grid entries for the non-Steam shortcut are copied from there rather than downloaded.
+  # Grid art is copied from Steam's cache, populated once AdditionalApps lists the app.
   shortcutsPy = pkgs.writeText "sls-shortcuts.py" ''
     import glob, json, os, shutil, subprocess, sys, time
     import vdf
@@ -132,8 +127,7 @@ let
             if hits:
                 shutil.copyfile(hits[0], grid + "/" + str(sid) + suffix)
 
-        # The 32x32 icon sits loose beside the asset folders, and the shortcut's icon field
-        # only renders reliably from a png.
+        # The shortcut icon only renders reliably from a png.
         icons = [p for p in glob.glob(cache(app_id) + "/*.jpg") if os.path.getsize(p) < 65536]
         out = grid + "/" + str(sid) + "_icon.png"
         if icons:
@@ -183,8 +177,7 @@ let
             print("Shortcuts already current.")
             return
 
-        # Steam holds shortcuts.vdf in memory and rewrites it on exit, so changes can only be
-        # written once it is gone. Re-read then, since that rewrite lands first.
+        # Steam rewrites shortcuts.vdf from memory on exit, so write (and re-read) after that.
         if steam_running():
             if "--wait" not in sys.argv:
                 print("Steam is running - shortcut changes deferred until it exits.")
@@ -203,12 +196,9 @@ let
     exec ${python}/bin/python3 ${shortcutsPy} ${gamesJson} "$@"
   '';
 
-  # Written directly rather than through upstream's Home Manager module: that module is out of
-  # sync with the binary, omitting a dozen keys it reads (which it warns about on every start)
-  # and offering three it dropped (PlayNotOwnedGames, AutoFilterList, LogLevel).
+  # Not upstream's HM module: it's out of sync with the binary (missing keys, offers dropped ones).
   slsConfig = {
-    # Ownership for each standalone build, and Spacewar so Steam networking reaches Online-Fix
-    # peers. Upstream warns against running two apps under one fake id at the same time.
+    # Spacewar (480) so networking reaches Online-Fix peers; don't run two apps under one fake id at once.
     AdditionalApps = appIds;
     FakeAppIds = lib.listToAttrs (map (id: lib.nameValuePair (toString id) 480) appIds);
 
@@ -255,8 +245,7 @@ in
 
   home.packages = lib.mapAttrsToList mkLauncher games ++ [ sls-shortcuts ];
 
-  # Not oneshot: it can wait hours for Steam to exit, and a switch blocks on starting oneshots.
-  # A changed games list changes ExecStart, which is what makes a switch restart it.
+  # Not oneshot: it can wait hours for Steam to exit, and a switch blocks on oneshots.
   systemd.user.services.sls-shortcuts = {
     Unit.Description = "Apply launch options and artwork to the SLSsteam games' Steam shortcuts";
     Service = {

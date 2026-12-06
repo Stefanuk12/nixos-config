@@ -16,8 +16,7 @@ in
     enable = true;
     autoPatch.enable = true;
 
-    # Sourced from kaoskrew (packs 1-10), rexagames (pack 11 + Survey Scramble), Drawful 2 amd TMP 3 from cs.rin.ru; Quiplash 2 not
-    # found.
+    # Sources: kaoskrew (packs 1-10), rexagames (pack 11 + Survey Scramble), cs.rin.ru (Drawful 2, TMP 3).
     games = {
       "2948640" = "Z:/home/stefan/Games/The Jackbox Survey Scramble";
       "3364070" = "Z:/home/stefan/Games/The Jackbox Party Pack 11";

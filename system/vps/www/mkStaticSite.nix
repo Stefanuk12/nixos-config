@@ -1,5 +1,3 @@
-# Build a static-site root from a directory (minus its default.nix) and symlink it into
-# /var/www/<name> via tmpfiles.
 { pkgs, name, dir }:
 
 let

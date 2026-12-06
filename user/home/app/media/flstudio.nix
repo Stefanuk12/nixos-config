@@ -4,16 +4,14 @@ let
   wine = pkgs.wineWow64Packages.staging;
   wineasio = pkgs.wineasio;
 
-  # The fake wineasio64.dll exports itself as "wineasio.dll", so Wine looks for
-  # wineasio.dll.so; nixpkgs installs the unix half as wineasio64.dll.so. It then
-  # dlopens libjack.so.0 by bare name, hence the pipewire-jack LD_LIBRARY_PATH.
+  # wineasio64.dll calls itself "wineasio.dll", but nixpkgs names the unix half wineasio64.dll.so.
+  # It dlopens libjack.so.0 by bare name, hence the pipewire-jack LD_LIBRARY_PATH.
   wineasioDlls = pkgs.runCommand "wineasio-dlls" { } ''
     mkdir -p $out/x86_64-unix
     ln -s ${wineasio}/lib/wine/x86_64-unix/wineasio64.dll.so $out/x86_64-unix/wineasio.dll.so
   '';
 
-  # Dedicated 64-bit prefix + wineasio bootstrap on first run. Actually installing FL Studio
-  # (or any VSTs) into it stays a manual, imperative step: `flstudio /path/to/installer.exe`.
+  # Install FL Studio/VSTs by hand: `flstudio /path/to/installer.exe`.
   flstudio = pkgs.writeShellApplication {
     name = "flstudio";
     runtimeInputs = [
@@ -27,8 +25,7 @@ let
       export WINEARCH=win64
       export WINEDLLPATH="${wineasioDlls}''${WINEDLLPATH:+:$WINEDLLPATH}"
       export LD_LIBRARY_PATH="${pkgs.pipewire.jack}/lib''${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-      # wineasio reports jack_get_buffer_size() from Init as a fixed size but copies whatever
-      # nframes pipewire later delivers, so the graph quantum must not drift while FL runs.
+      # wineasio fixes the buffer size at Init, so the quantum must not drift while FL runs.
       export PIPEWIRE_QUANTUM="''${FLSTUDIO_QUANTUM:-1024/48000}"
 
       if [ ! -d "$WINEPREFIX" ]; then

@@ -1,4 +1,4 @@
-# Patched OVMF for macOS guests: CODE from the kholia/OSX-KVM fork with macOS-specific edk2 patches, VARS the stock 4M empty-NVRAM template from nixpkgs.
+# CODE carries OSX-KVM's macOS edk2 patches; VARS is the stock empty template.
 
 { fetchurl, OVMF }:
 

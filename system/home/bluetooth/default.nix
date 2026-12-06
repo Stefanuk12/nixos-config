@@ -9,8 +9,7 @@
     settings = {
       General = {
         Name = "stefan_pc";
-        # Loudspeaker, so iOS/Android list this PC in their output picker — a "Computer" major
-        # class is filtered out of iOS's.
+        # Loudspeaker: iOS hides the "Computer" class from its output picker.
         Class = "0x240414";
         Experimental = true;
         Discoverable = false;
@@ -43,8 +42,7 @@
     };
   };
 
-  # The rfkill device only appears ~25s into boot, after bt-unblock has run, so it comes up
-  # soft-blocked. Unblocking on device-add is race-free.
+  # The rfkill device appears ~25s into boot, after bt-unblock has run.
   services.udev.extraRules = ''
     ACTION=="add", SUBSYSTEM=="rfkill", ATTR{type}=="bluetooth", ATTR{soft}="0"
   '';

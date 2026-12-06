@@ -1,32 +1,24 @@
-{ pkgs, ... }:
+{ pkgs, lib, ... }:
 
 let
   gap = 16;
   tileW = 480;
   tileH = 270;
-  # Active and inactive alike: the tiles are never focused, so a single value would leave them
-  # opaque in practice.
+  # Tiles are never focused, so the inactive value is the one that applies.
   opacity = "0.75 0.75";
   stash = "special:camstash";
 
-  # Every Vesktop popout ("Pop Out" on a call tile) is created as a BrowserWindow titled
-  # "Discord Popout" before the page renames it to the speaker's name, so initial_title is what
-  # identifies one; the main window starts as "Discord".
-  match = "match:class ^vesktop$, match:initial_title ^Discord Popout$";
+  # Popouts start titled "Discord Popout" before being renamed to the speaker.
+  match = { class = "^vesktop$"; initial_title = "^Discord Popout$"; };
 
   overlay = pkgs.writeShellScript "discord-camera-overlay" ''
     set -euo pipefail
 
-    # toggle: the keybind, flips arranged <-> stashed.
-    # arrange: the watcher, follows whichever state the overlay is already in so that a popout
-    #          opening while the tiles are hidden does not yank them all back on screen.
-    # stash:   hide unconditionally.
+    # toggle (keybind) | arrange (watcher: keeps current shown/stashed state) | stash
     mode=''${1:-toggle}
 
     clients=$(hyprctl clients -j)
-    # Anything Vesktop opens that is not the main window is a popout. Broader than the rules
-    # below on purpose: should Discord ever title a popout something else, the rules miss it but
-    # this still finds it, and the loop re-applies the one that matters.
+    # Deliberately broader than the window rule's match, in case Discord retitles popouts.
     filter='.[] | select(.class == "vesktop" and .initialTitle != "Discord")'
 
     mapfile -t popouts < <(${pkgs.jq}/bin/jq -r "$filter | .address" <<<"$clients")
@@ -48,26 +40,21 @@ let
       *) [ "$hidden" -gt 0 ] && hide=1 || hide=0 ;;
     esac
 
-    # pin is a toggle, so both branches ask first: pinning an already-pinned window unpins it,
-    # and a window left pinned ignores movetoworkspacesilent and stays on screen.
-    is_pinned() {
-      [ "$(${pkgs.jq}/bin/jq -r --arg a "$1" 'first(.[] | select(.address == $a)).pinned' <<<"$clients")" = true ]
-    }
-
+    # A window left pinned ignores a silent workspace move and stays on screen, so unpin first.
     if [ "$hide" = 1 ]; then
       for a in "''${popouts[@]}"; do
-        unpin=""
-        if is_pinned "$a"; then unpin="; dispatch pin address:$a"; fi
-        hyprctl --batch "dispatch setprop address:$a no_screen_share true $unpin \
-          ; dispatch movetoworkspacesilent ${stash},address:$a" >/dev/null
+        sel="window = \"address:$a\""
+        hyprctl eval "
+          hl.dispatch(hl.dsp.window.set_prop({ prop = \"no_screen_share\", value = \"true\", $sel }))
+          hl.dispatch(hl.dsp.window.pin({ action = \"disable\", $sel }))
+          hl.dispatch(hl.dsp.window.move({ workspace = \"${stash}\", follow = false, $sel }))" >/dev/null
       done
       exit 0
     fi
 
     mon=$(hyprctl monitors -j | ${pkgs.jq}/bin/jq -r 'first(.[] | select(.focused)) | .id')
 
-    # reserved is [left, top, right, bottom] — keeps a corner tile out from under the bar when the
-    # game is not actually fullscreen.
+    # Subtract reserved space so tiles stay clear of the bar outside real fullscreen.
     read -r mx my mw mh ws < <(hyprctl monitors -j | ${pkgs.jq}/bin/jq -r --argjson id "$mon" '
       first(.[] | select(.id == $id))
       | "\(.x + .reserved[0]) \(.y + .reserved[1])"
@@ -98,20 +85,19 @@ let
         y=$(( my + ${toString gap} + i * (h + ${toString gap}) ))
       fi
 
-      pin=""
-      if ! is_pinned "$a"; then pin="; dispatch pin address:$a"; fi
-
-      hyprctl --batch "dispatch movetoworkspacesilent $ws,address:$a \
-        ; dispatch setprop address:$a no_screen_share true \
-        ; dispatch setfloating address:$a \
-        ; dispatch resizewindowpixel exact $w $h,address:$a \
-        ; dispatch movewindowpixel exact $x $y,address:$a $pin" >/dev/null
+      sel="window = \"address:$a\""
+      hyprctl eval "
+        hl.dispatch(hl.dsp.window.move({ workspace = $ws, follow = false, $sel }))
+        hl.dispatch(hl.dsp.window.set_prop({ prop = \"no_screen_share\", value = \"true\", $sel }))
+        hl.dispatch(hl.dsp.window.float({ action = \"enable\", $sel }))
+        hl.dispatch(hl.dsp.window.resize({ x = $w, y = $h, $sel }))
+        hl.dispatch(hl.dsp.window.move({ x = $x, y = $y, $sel }))
+        hl.dispatch(hl.dsp.window.pin({ action = \"enable\", $sel }))" >/dev/null
       i=$(( i + 1 ))
     done
   '';
 
-  # The plugin opens the popouts in a burst, so react to Hyprland's own window events rather than
-  # making the user press the keybind once everyone's camera is up.
+  # Popouts open in a burst, so debounce Hyprland window events.
   watcher = pkgs.writeShellScript "discord-camera-overlay-watch" ''
     set -uo pipefail
     sock="$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket2.sock"
@@ -131,23 +117,28 @@ let
 in
 {
   wayland.windowManager.hyprland.settings = {
-    windowrule = [
-      "float on, ${match}"
-      "size ${toString tileW} ${toString tileH}, ${match}"
-      "keep_aspect_ratio on, ${match}"
-      "opacity ${opacity}, ${match}"
-      # A camera popping out mid-round must not take the keyboard off the game.
-      "no_initial_focus on, ${match}"
-      # Keeps the tiles out of the Discord screenshare so nobody watches their own face come back
-      # at them. Sunshine reads the scanout framebuffer (KMS), which this does not touch, so the
-      # Apple TV cast still shows them. The script sets the same prop on every window it arranges,
-      # so a popout this rule fails to match still cannot leak into the share.
-      "no_screen_share on, ${match}"
-      # Pinning is left to the script: it reads pinned state to decide stash vs. arrange, and a
-      # rule that pinned on map would invert that.
+    window_rule = [
+      {
+        inherit match opacity;
+        float = true;
+        size = "${toString tileW} ${toString tileH}";
+        keep_aspect_ratio = true;
+        no_initial_focus = true;
+        # Hides from portal capture only; Sunshine (KMS) still shows them.
+        no_screen_share = true;
+        # No pin here: the script reads pinned state to decide stash vs. arrange.
+      }
     ];
 
-    bindd = [ "SUPER ALT, D, Toggle Discord camera overlay, exec, ${overlay}" ];
+    bind = [
+      {
+        _args = [
+          "SUPER + ALT + D"
+          (lib.generators.mkLuaInline "hl.dsp.exec_cmd(\"${overlay}\")")
+          { description = "Toggle Discord camera overlay"; }
+        ];
+      }
+    ];
   };
 
   systemd.user.services.discord-camera-overlay = {

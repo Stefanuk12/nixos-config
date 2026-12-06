@@ -5,8 +5,8 @@
     inputs.pia-confinement.nixosModules.default
   ];
 
-  # VPN-Confinement's global-scope IPv6 ULA on pia-br makes glibc/Chromium prefer v6 on this
-  # v6-less box and black-hole connections; drop it once the namespace is up. IPv4 bridge remains.
+  # VPN-Confinement's global IPv6 ULA on pia-br makes glibc/Chromium prefer v6 on this v6-less box
+  # and black-hole connections.
   systemd.services.pia.serviceConfig.ExecStartPost =
     "${pkgs.iproute2}/bin/ip -6 addr flush dev pia-br scope global";
 

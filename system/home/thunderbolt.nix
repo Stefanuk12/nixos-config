@@ -5,7 +5,7 @@
 
   services.hardware.bolt.enable = true;
 
-  # Point-to-point link to the laptop: no DHCP on it, so both ends are static.
+  # Point-to-point link to the laptop; no DHCP.
   networking.interfaces.thunderbolt0.ipv4.addresses = [
     {
       address = "10.10.10.1";
@@ -13,7 +13,6 @@
     }
   ];
 
-  # Same reason as eno1: NetworkManager would autoconnect a wired profile, chase the DHCP server
-  # that isn't there and drop the static address on the way.
+  # NetworkManager would autoconnect a DHCP profile and drop the static address.
   networking.networkmanager.unmanaged = [ "thunderbolt0" ];
 }

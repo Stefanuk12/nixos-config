@@ -3,8 +3,6 @@
 let
   cfg = config.programs.dbd.reshade;
 
-  # Source pins
-
   reshade-version = "6.3.3";
 
   reshade-bin = pkgs.fetchurl {
@@ -40,8 +38,6 @@ let
     hash = "sha256-NXirUblL5gs7hN+0ZpYo7C+ItUVgNDK25+nSj1eMaN8=";
   };
 
-  # Settings: defaults merged with user overrides
-
   presetPath =
     if cfg.defaultPreset != null then
       ".\\reshade-presets\\${cfg.defaultPreset}"
@@ -75,7 +71,6 @@ let
   formattedSettings =
     builtins.mapAttrs (_section: builtins.mapAttrs (_key: formatValue)) finalSettings;
 
-  # Render the full ReShade.ini text (for first-install template).
   renderIni =
     settings:
     lib.concatStringsSep "\n\n" (
@@ -97,8 +92,6 @@ let
     lib.types.float
     lib.types.str
   ];
-
-  # Patcher: merges declared settings into an existing ReShade.ini
 
   patcher-py = pkgs.writeText "patch-reshade-ini.py" ''
     """Merge declared settings into an existing ReShade.ini.
@@ -193,8 +186,6 @@ let
     exec ${pkgs.python3}/bin/python3 ${patcher-py} "$INI_PATH" ${overrides-json}
   '';
 
-  # Install / uninstall scripts
-
   install-reshade-dbd = pkgs.writeShellScriptBin "install-reshade-dbd" ''
     set -euo pipefail
     GAME_DIR="${cfg.gamePath}"
@@ -207,7 +198,6 @@ let
 
     echo "=== Installing ReShade for Dead by Daylight ==="
 
-    # --- Shaders ---
     echo "[1/4] Linking shaders..."
     mkdir -p "$GAME_DIR/reshade-shaders/Shaders"
     mkdir -p "$GAME_DIR/reshade-shaders/Textures"
@@ -230,13 +220,11 @@ let
       done
     fi
 
-    # --- Presets ---
     echo "[2/4] Copying presets..."
     mkdir -p "$GAME_DIR/reshade-presets"
     find ${dbd-presets} -name "*.ini" -exec cp -n {} "$GAME_DIR/reshade-presets/" \;
     find ${steaxs-presets} -name "*.ini" -exec cp -n {} "$GAME_DIR/reshade-presets/" \;
 
-    # --- ReShade DLL ---
     echo "[3/4] Installing ReShade DLL..."
     ${pkgs.p7zip}/bin/7z e -y -o/tmp/reshade-extract ${reshade-bin} \
       "ReShade64.dll" > /dev/null 2>&1 || true
@@ -251,9 +239,7 @@ let
       exit 1
     fi
 
-    # --- Initial ReShade.ini ---
-    # Only write a fresh template if absent; otherwise the patcher below merges
-    # declared settings non-destructively, preserving undeclared in-overlay tweaks.
+    # Template only if absent; the patcher preserves undeclared in-overlay tweaks.
     echo "[4/4] Writing ReShade.ini..."
     if [ ! -f "$GAME_DIR/ReShade.ini" ]; then
       cp ${reshade-ini} "$GAME_DIR/ReShade.ini"
@@ -349,7 +335,6 @@ in
       patch-reshade-ini
     ];
 
-    # Re-apply declared ReShade settings on every switch; no-op if ReShade isn't installed yet (the patcher prints a hint and exits 0).
     home.activation.patchReshadeIni = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
       $DRY_RUN_CMD ${patch-reshade-ini}/bin/patch-reshade-ini || true
     '';

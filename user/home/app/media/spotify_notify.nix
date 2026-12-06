@@ -1,7 +1,6 @@
 { pkgs, ... }:
 
 let
-  # Spotify's Linux client emits no "now playing" notification, so watch MPRIS and post one.
   spotifyNotify = pkgs.writeShellApplication {
     name = "spotify-notify";
     runtimeInputs = with pkgs; [
@@ -17,7 +16,6 @@ let
       idfile="$cache/notify-id"   # shared with spotify-osd so both replace the same popup
       last=""
 
-      # trackid only changes per song, so play/pause toggles collapse into the dedupe below.
       playerctl -p spotify --follow metadata --format '{{mpris:trackid}}' 2>/dev/null \
         | while read -r trackid; do
             [ -z "$trackid" ] && continue
@@ -36,8 +34,7 @@ let
               icon="$cover"
             fi
 
-            # noctalia has no stack-tag hint, so replacement rides on the freedesktop
-            # replaces_id: -p prints the new id, -r reuses the previous one.
+            # noctalia ignores stack-tag hints, so replace via -p/-r replaces_id.
             prev=$(cat "$idfile" 2>/dev/null || echo 0)
             case "$prev" in "" | *[!0-9]*) prev=0 ;; esac
             args=(-a Spotify -i "$icon" -p)

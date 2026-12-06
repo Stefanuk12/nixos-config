@@ -1,7 +1,5 @@
 "use strict";
 
-// Saves on change rather than behind a Save button: every field is independent, and the background
-// page repaints open compose windows from storage.onChanged.
 (() => {
   const $ = (id) => document.getElementById(id);
   const send = (type, payload = {}) => SLIpc.send(type, payload);
@@ -32,8 +30,6 @@
     el.className = `status ${kind}`;
   }
 
-  // From the cached snapshot, so opening this page costs no network call; the popup's Refresh is
-  // what keeps it current.
   async function renderMailboxes(selectedIds) {
     const cache = await SLPrefs.getCache();
     const select = $("defaultMailboxIds");
@@ -94,8 +90,7 @@
     }));
   }
 
-  // The setting can be on while the permissions are missing (revoked later, or a profile copied
-  // between machines), and silently doing nothing would be worse than saying so.
+  // The setting can outlive its permissions (revoked, or a copied profile).
   async function renderRewritePermission(enabled) {
     const status = $("rewrite-permission");
     if (!enabled) {
@@ -113,7 +108,7 @@
   async function onRestoreSentChanged(e) {
     const wanted = e.target.checked;
 
-    // Only from this click: permissions.request is rejected outside a user gesture.
+    // permissions.request is rejected outside a user gesture.
     if (wanted) {
       const { granted } = await send("sl:rewrite-permission", { request: true });
       if (!granted) {
@@ -169,8 +164,6 @@
     if (!apiKey) return setStatus("Enter a key first.", "bad");
 
     setStatus("Checking…");
-    // Save first, so a successful check populates the mailbox list from the same key the rest of
-    // the add-on will use.
     await save({ apiKey });
     const res = await send("sl:test-key", { apiKey });
 
@@ -178,7 +171,6 @@
     const plan = res.user.is_premium ? "premium" : res.user.in_trial ? "trial" : "free";
     setStatus(`Connected as ${res.user.email} (${plan}).`, "ok");
 
-    // So mailboxes and suffixes are available here and in the panel without a compose window.
     await send("sl:refresh", {});
     const settings = await SLPrefs.getSettings();
     await renderMailboxes(settings.defaultMailboxIds);

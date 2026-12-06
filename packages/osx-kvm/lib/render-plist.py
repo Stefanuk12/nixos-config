@@ -1,18 +1,10 @@
 #!/usr/bin/env python3
-"""Render a config.plist by parsing a base plist and applying overrides.
+"""Usage: render-plist.py BASE_PLIST STRUCTURED_JSON OVERRIDES_JSON OUTPUT
 
-Inputs (positional argv):
-  1. base_plist         — plist file (XML or binary); default Sample.plist.
-  2. structured_json    — high-level overrides handled by `apply_*` below.
-  3. plist_overrides    — arbitrary nested overrides deep-merged onto the
-                          parsed plist *after* structured ops. Tagged dicts
-                          encode plist scalars JSON can't:
-                            {"_type": "data", "value": "<base64>"}
-                            {"_type": "date", "value": "<iso8601>"}
-  4. output             — destination path for the rendered XML plist.
-
-Both JSON files may be empty (`{}`); structured ops and the deep merge are
-independent. Override keys left absent leave the base plist's defaults intact.
+OVERRIDES_JSON is deep-merged after the structured ops. Tagged dicts encode
+plist scalars JSON can't:
+  {"_type": "data", "value": "<base64>"}
+  {"_type": "date", "value": "<iso8601>"}
 """
 
 import base64
@@ -41,24 +33,18 @@ def apply_smbios(plist: dict, smbios: dict) -> None:
     if "romMac" in smbios:
         generic["ROM"] = encode_mac_to_bytes(smbios["romMac"])
 
-    # Under Automatic, OpenCore builds PlatformInfo from Generic and never reads the SMBIOS section.
-    # ocvalidate still demands its full 27-key schema whenever the key is present at all — even
-    # empty — and DarwinOCPkg's Sample.plist ships four manufacturer strings there. Upstream's
-    # sample omits the key entirely, so drop it; the values are unused either way.
+    # Unused under Automatic, but ocvalidate demands its full 27-key schema whenever the key is
+    # present, and DarwinOCPkg's Sample.plist ships a partial one.
     platform = plist["PlatformInfo"]
     if platform.get("Automatic"):
         platform.pop("SMBIOS", None)
 
 
 def apply_drivers(plist: dict, drivers: list) -> None:
-    """Replace UEFI.Drivers wholesale (one entry per filename, upstream
-    defaults) so it matches what we ship in EFI/OC/Drivers/ and avoids
-    OpenCore missing/extra-driver warnings.
+    """Replace UEFI.Drivers wholesale to match EFI/OC/Drivers/.
 
-    Side effect: if OpenCanopy.efi is present, force Misc.Boot.PickerMode =
-    "External" — OC only routes to OpenCanopy's graphical picker in that mode,
-    and ocvalidate (≥ 1.0.7) errors on the Builtin default. Override via
-    plistOverrides (deep-merge runs after and wins)."""
+    With OpenCanopy.efi, force Misc.Boot.PickerMode = "External": OC only
+    uses OpenCanopy in that mode, and ocvalidate (>= 1.0.7) errors on Builtin."""
     uefi = plist.setdefault("UEFI", {})
     uefi["Drivers"] = [
         {
@@ -75,9 +61,8 @@ def apply_drivers(plist: dict, drivers: list) -> None:
 
 
 def apply_acpi(plist: dict, entries: list) -> None:
-    """Replace ACPI.Add wholesale (entry: name relative to EFI/OC/ACPI/,
-    comment?). Sample.plist's demo .aml entries don't exist in our tree, so a
-    wholesale replace avoids OpenCore missing-file warnings on boot."""
+    """Replace ACPI.Add wholesale: Sample.plist's demo .aml entries don't
+    exist in our tree."""
     acpi = plist.setdefault("ACPI", {})
     acpi["Add"] = [
         {
@@ -143,9 +128,8 @@ def apply_kext_blocks(plist: dict, blocks: list) -> None:
 
 def apply_nvram_add(plist: dict, *, boot_args: str | None, csr: str | None) -> None:
     """Set boot-args and csr-active-config under the Apple boot-args GUID.
-    `csr` is a hex string (e.g. "00000000") so the user can paste a
-    canonical SIP value. Both are written in-place — other entries under
-    the GUID survive."""
+    `csr` is a hex string (e.g. "00000000"). Other entries under the GUID
+    survive."""
     if boot_args is None and csr is None:
         return
     add = plist.setdefault("NVRAM", {}).setdefault("Add", {})
@@ -158,9 +142,7 @@ def apply_nvram_add(plist: dict, *, boot_args: str | None, csr: str | None) -> N
 
 
 def decode_value(v):
-    """Recursively turn JSON-encoded plistOverride values into plist-native
-    types. Tagged dicts ({"_type": "data"|"date", "value": ...}) become
-    bytes / datetime; everything else round-trips."""
+    """Decode tagged dicts into bytes / datetime, recursively."""
     if isinstance(v, dict):
         if "_type" in v:
             tag = v["_type"]

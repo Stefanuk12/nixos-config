@@ -19,15 +19,12 @@ let
         '';
       };
 
-      # Read-only alias of outputPath, mirroring sops-nix's `.path`, e.g.
-      #   credentialsFile = config.rbw-fetch.secrets.pia-creds.path;
       path = lib.mkOption {
         type = lib.types.str;
         readOnly = true;
         description = "Alias for `outputPath` (mirrors sops-nix's `.path`).";
       };
 
-      # Read-only name of the systemd unit that produces this secret, for wiring downstream Requires=/After= without hardcoding "rbw-fetch-<name>.service".
       serviceName = lib.mkOption {
         type = lib.types.str;
         readOnly = true;

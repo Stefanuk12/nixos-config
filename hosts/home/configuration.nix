@@ -25,8 +25,8 @@ in
   networking.hostName = lib.mkDefault hostName;
   networking.networkmanager.enable = true;
 
-  # Every real interface is an externally-managed bridge, so NetworkManager parks connectivity at
-  # "limited" (Spotify and friends go offline) unless given a reachable check URI.
+  # Every interface is an externally-managed bridge, so without a check URI NetworkManager
+  # reports "limited" connectivity and Spotify and friends go offline.
   environment.etc."NetworkManager/conf.d/connectivity.conf".text = ''
     [connectivity]
     uri=http://nmcheck.gnome.org/check_network_status.txt
@@ -53,8 +53,7 @@ in
   systemd.settings.Manager.DefaultLimitMEMLOCK = "infinity";
   systemd.user.settings.Manager.DefaultLimitMEMLOCK = "infinity";
 
-  # Master switch for the proprietary NVIDIA driver — without "nvidia" here the hardware.nvidia
-  # block below is inert and dgpu-enable leaves the card driverless. Drop it on an AMD dGPU swap.
+  # Without "nvidia" here hardware.nvidia is inert and dgpu-enable leaves the card driverless.
   services.xserver.videoDrivers = [ "amdgpu" "nvidia" ];
 
   hardware.nvidia = {
@@ -67,8 +66,8 @@ in
     prime = {
       offload.enable = true;
       offload.enableOffloadCmd = true;
-      amdgpuBusId = hw.igpu.primeBusId; # iGPU drives the display
-      nvidiaBusId = hw.dgpu.primeBusId; # dGPU is the offload target
+      amdgpuBusId = hw.igpu.primeBusId;
+      nvidiaBusId = hw.dgpu.primeBusId;
     };  
   };
 
@@ -85,13 +84,12 @@ in
     "nix-command"
     "flakes"
   ];
-  # At the defaults (32 jobs × all 32 threads) a batch of local C++ builds — wine, dolphin, libjxl —
-  # exhausts RAM and the global OOM killer takes out the Hyprland session instead of cc1plus.
+  # At the defaults (32 jobs × 32 threads) local C++ builds exhaust RAM and the OOM killer takes
+  # out the Hyprland session instead of cc1plus.
   nix.settings.max-jobs = 4;
   nix.settings.cores = 8;
   # Builders inherit this, so any OOM that still happens lands on a build, not the desktop.
   systemd.services.nix-daemon.serviceConfig.OOMScoreAdjust = 1000;
-  # 25.05, not 23.05: hydenix used to force this value, so lowering it on its removal would
-  # silently change service defaults on an already-installed system.
+  # hydenix forced 25.05; lowering it would silently change service defaults.
   system.stateVersion = "25.05";
 }

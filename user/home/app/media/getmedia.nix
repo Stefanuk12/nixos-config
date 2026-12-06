@@ -1,8 +1,6 @@
 { pkgs, ... }:
 
 let
-  # yt-dlp wrapper: clean per-site filenames, auto-sorted into ~/Videos or ~/Music. Extra flags
-  # pass through.
   getmedia = pkgs.writeShellApplication {
     name = "getmedia";
     runtimeInputs = with pkgs; [
@@ -21,8 +19,6 @@ let
       video_dir="''${GETMEDIA_VIDEO_DIR:-$HOME/Videos}"
       audio_dir="''${GETMEDIA_AUDIO_DIR:-$HOME/Music}"
 
-      # Audio-looking invocations (-x, --audio-format, a bare format token) sort into ~/Music by
-      # artist/title, everything else into ~/Videos foldered per site.
       mode="video"
       for arg in "$@"; do
         case "$arg" in

@@ -39,23 +39,25 @@
     "qemu-libvirtd"
   ];
 
-  # libvirtd always burns its internal 30s drain wait before giving up ("Make forcefull daemon
-  # shutdown", exit 1), which is dead time on every poweroff. Guests are already handled by
-  # libvirt-guests, which stops first, so cut it short.
+  # libvirtd always burns its 30s drain wait ("Make forcefull daemon shutdown") on poweroff;
+  # libvirt-guests has already stopped the guests by then.
   systemd.services.libvirtd.serviceConfig.TimeoutStopSec = "5s";
 
   virtualisation.libvirtd = {
-    # Resuming happens before anyone logs in, so a guest with a user-session audio backend fails
-    # here and takes libvirt-guests down with it — leaving no live unit to save guests at
-    # poweroff, which is how they ended up SIGKILLed. Resume by hand instead.
+    # Resume runs before login, so a guest with a session audio backend fails and takes
+    # libvirt-guests down with it, leaving guests to be SIGKILLed at poweroff.
     onBoot = "ignore";
     onShutdown = "shutdown";
     shutdownTimeout = 60;
+    parallelShutdown = 8;
   };
+
+  # Upstream's TimeoutStopSec=0 lets a guest ignoring ACPI hold poweroff forever.
+  systemd.services.libvirt-guests.serviceConfig.TimeoutStopSec = "75s";
 
   environment.systemPackages = with pkgs; [
     python313Packages.virt-firmware
-    # fetch-macOS-v2.py + qemu-img init, to bootstrap a fresh OSX-KVM dir.
+    # Bootstraps a fresh OSX-KVM dir.
     inputs.osx-kvm.packages.${pkgs.stdenv.hostPlatform.system}.fetch-basesystem
   ];
 }

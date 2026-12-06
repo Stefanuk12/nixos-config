@@ -1,11 +1,6 @@
-// Routes gh.petrovic.foo to either the self-hosted Forgejo or github.com.
-//
-// The probe asks Forgejo "do you have this repo?" rather than asking GitHub,
-// because GitHub answers 401 — not 404 — to anonymous callers for both private
-// repos *and* every git-receive-pack advertisement, including public ones. A
-// GitHub-side probe therefore reads "401" on every push and misroutes it to the
-// self-host. Probing Forgejo and defaulting to GitHub makes the unknown case
-// fall through to GitHub, which then authenticates the client normally.
+// Routes gh.petrovic.foo to the self-hosted Forgejo or github.com.
+// Probe Forgejo, not GitHub: GitHub answers 401 to anonymous git-receive-pack even for public
+// repos, so a GitHub-side probe would misroute every push. Unknown falls through to GitHub.
 
 const GITHUB = "https://github.com";
 const FORGEJO = "https://git.petrovic.foo";
@@ -25,8 +20,7 @@ export default {
       target = probe === 200 || probe === 401 ? FORGEJO : GITHUB;
     }
 
-    // 307, not 302: git-lfs POSTs to /info/lfs/objects/batch and follows the
-    // redirect itself, and a 302 would downgrade that POST to a GET.
+    // 307: a 302 would downgrade git-lfs's batch POST to a GET.
     return new Response(null, {
       status: 307,
       headers: {
@@ -51,7 +45,7 @@ async function probeForgejo(owner, name, ctx) {
   try {
     status = (await fetch(probeUrl, { redirect: "manual" })).status;
   } catch {
-    return 0; // Forgejo unreachable — fall through to GitHub rather than 5xx.
+    return 0; // Forgejo unreachable: fall through to GitHub rather than 5xx.
   }
 
   ctx.waitUntil(

@@ -17,16 +17,13 @@ let
     '';
   };
 
-  # OpenXR finds a runtime through XR_RUNTIME_JSON; OpenVR titles go through OpenComposite, which
-  # VR_OVERRIDE points at in place of SteamVR's runtime. Set per-app rather than in
-  # openvrpaths.vrpath, which psvr2-toolkit-install owns and points at SteamVR.
+  # Per-app rather than via openvrpaths.vrpath, which psvr2-toolkit-install points at SteamVR.
   monado-run = pkgs.writeShellApplication {
     name = "monado-run";
     text = ''
       export XR_RUNTIME_JSON=${monado}/share/openxr/1/openxr_monado.json
       export VR_OVERRIDE=${pkgs.opencomposite}/lib/opencomposite
-      # The client renders on the compositor's GPU or the shared semaphore import fails
-      # (vkImportSemaphoreFdKHR: VK_ERROR_UNKNOWN); mesa-only would land it on the iGPU.
+      # Must match the compositor's GPU, else vkImportSemaphoreFdKHR: VK_ERROR_UNKNOWN.
       export VK_DRIVER_FILES=${gpuEnv.dgpuOnly.VK_DRIVER_FILES}
       exec "$@"
     '';
@@ -35,21 +32,19 @@ in
 {
   imports = [ inputs.psvr2-toolkit.homeManagerModules.default ];
 
-  # Native OpenXR path for the headset, alongside the SteamVR one. Detects the HMD (head, eyes,
-  # face) but not the Sense controllers, so it is a fallback rather than a replacement.
+  # Fallback to SteamVR only: Monado doesn't see the Sense controllers.
   home.packages = [
     monado
     monado-run
   ];
 
-  # Not wanted-by anything: the headset is only leasable when the session came up with the dGPU
-  # bound, and it takes over DP-3 for as long as it runs.
+  # Manual start: only works when the session came up with the dGPU bound, and it takes DP-3.
   systemd.user.services.monado = {
     Unit.Description = "Monado OpenXR runtime for the PSVR2";
     Service = {
       Type = "simple";
       ExecStart = "${monado}/bin/monado-service";
-      # monado-service polls stdin and exits if it is not pollable.
+      # Exits if stdin isn't pollable.
       StandardInput = "null";
       Restart = "no";
     };
@@ -73,14 +68,11 @@ in
       };
       # Sense controllers never show up while SteamVR's gamepad driver is on.
       driver_gamepad.enable = false;
-      # The PSVR2's proximity sensor drops SteamVR into standby within seconds of the headset
-      # leaving your face, and a paused compositor swallows all controller input.
+      # The proximity sensor triggers standby within seconds, and a paused compositor eats input.
       power.pauseCompositorOnStandby = false;
     };
   };
 
-  # vrcompositor takes the first Vulkan device, and vrserver spawns it through Steam's launcher
-  # service with only a whitelist of variables, so its GPU is picked by Steam's own environment
-  # (gpu-env's preferDgpu), not by anything set here.
+  # vrcompositor's GPU can't be set here: it only inherits Steam's env (gpu-env's preferDgpu).
   programs.steam-launch-options.appLaunchOptions."250820" = "QT_QPA_PLATFORM=xcb %command%";
 }

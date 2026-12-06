@@ -1,7 +1,7 @@
 { pkgs, ... }:
 
 {
-  # texliveSmall plus what the resume template needs; scheme-medium is avoided since asymptote fails to build.
+  # Not scheme-medium: asymptote fails to build.
   home.packages = with pkgs; [
     (texliveSmall.withPackages (
       ps: with ps; [
@@ -11,7 +11,7 @@
         enumitem
         fancyhdr
         preprint
-        # Type 1 T1-encoded CM fonts, incl. the bold small caps used for the name.
+        # Bold small caps for the resume name.
         cm-super
       ]
     ))

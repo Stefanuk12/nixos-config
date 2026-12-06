@@ -1,4 +1,4 @@
-# Builder for Acidanthera kexts (Lilu plugins, VirtualSMC, …); each release zip ships the bundle at the root, or under `Kexts/` for multi-kext releases (VirtualSMC + SMC plugins).
+# Multi-kext releases (VirtualSMC) put bundles under subdir = "Kexts".
 
 { fetchzip, runCommand }:
 

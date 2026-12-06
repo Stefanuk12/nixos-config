@@ -1,21 +1,14 @@
 "use strict";
 
-// SimpleLogin REST client. Cache-free by design — store.js decides when a round trip is worth it —
-// and the key is passed in, so nothing here knows about storage.
-//
-// Self-hosting: change BASE_URL *and* manifest.json's `host_permissions`. fetch() is blocked for
-// unlisted hosts, and the mismatch surfaces as an opaque network error, not a permission prompt.
+// Self-hosting: change BASE_URL *and* manifest.json's `host_permissions`, or fetch() fails with an
+// opaque network error.
 globalThis.SLApi = (() => {
   const BASE_URL = "https://app.simplelogin.io";
 
-  // Every paginated endpoint caps at 20 rows; past this many pages, stop and tell the UI rather
-  // than loop forever.
   const PAGE_SIZE = 20;
   const MAX_PAGES = 100;
 
-  // fetch() has no default timeout, and store.js hands one in-flight promise to every caller, so a
-  // connection that stalls rather than fails wedges the popup on its placeholder with nothing to
-  // show and no way to recover short of restarting Thunderbird.
+  // store.js shares one in-flight promise, so a stalled fetch would wedge every caller.
   const TIMEOUT_MS = 20000;
 
   class SLError extends Error {
@@ -28,7 +21,6 @@ globalThis.SLApi = (() => {
     }
   }
 
-  // Failures come back as {"error": "..."}; a proxy or outage may return no JSON at all.
   async function readError(res) {
     let body = null;
     let message = `${res.status} ${res.statusText}`;
@@ -36,7 +28,7 @@ globalThis.SLApi = (() => {
       body = await res.json();
       if (body && typeof body.error === "string") message = body.error;
     } catch {
-      /* non-JSON error body - keep the status line */
+      /* non-JSON error body */
     }
     return { body, message };
   }
@@ -83,7 +75,6 @@ globalThis.SLApi = (() => {
     }
 
     if (res.status === 204) return null;
-    // The timeout covers the body too, so a response that stops mid-stream lands here.
     try {
       return await res.json();
     } catch (e) {
@@ -91,7 +82,6 @@ globalThis.SLApi = (() => {
     }
   }
 
-  // `truncated` is surfaced so the UI can say "showing the first N" rather than under-report.
   async function paginate(path, key, { apiKey, query = null }) {
     const items = [];
     let page = 0;
@@ -115,7 +105,6 @@ globalThis.SLApi = (() => {
     SLError,
     BASE_URL,
 
-    // The cheapest way to validate a key.
     userInfo: (apiKey) => request("/api/user_info", { apiKey }),
 
     listAliases: (apiKey) => paginate("/api/v2/aliases", "aliases", { apiKey }),
@@ -125,12 +114,10 @@ globalThis.SLApi = (() => {
       return (data && data.mailboxes) || [];
     },
 
-    // `signed_suffix` is server-signed, so options must be fetched fresh-ish before creating — a
-    // stale one is rejected. `hostname` only biases `prefix_suggestion`.
+    // `signed_suffix` expires, so fetch fresh before creating.
     aliasOptions: (apiKey, hostname = null) =>
       request("/api/v5/alias/options", { apiKey, query: { hostname } }),
 
-    // 409 means the alias already exists.
     createCustomAlias: (apiKey, { prefix, signedSuffix, mailboxIds, note, name, hostname }) =>
       request("/api/v3/alias/custom/new", {
         apiKey,
@@ -153,8 +140,6 @@ globalThis.SLApi = (() => {
         json: note ? { note } : {},
       }),
 
-    // Mints the reverse-alias: mail to `reverse_alias_address` is re-sent to the real recipient
-    // with the alias as From. 201 = new, 200 = existed.
     createContact: (apiKey, aliasId, contact) =>
       request(`/api/aliases/${encodeURIComponent(aliasId)}/contacts`, {
         apiKey,
@@ -171,7 +156,6 @@ globalThis.SLApi = (() => {
     toggleAlias: (apiKey, aliasId) =>
       request(`/api/aliases/${encodeURIComponent(aliasId)}/toggle`, { apiKey, method: "POST" }),
 
-    // Irreversible; mail to the alias bounces afterwards.
     deleteAlias: (apiKey, aliasId) =>
       request(`/api/aliases/${encodeURIComponent(aliasId)}`, { apiKey, method: "DELETE" }),
 
@@ -182,7 +166,6 @@ globalThis.SLApi = (() => {
         json: patch,
       }),
 
-    // Per-contact, not per-alias: stops this one sender without disturbing the alias.
     toggleContact: (apiKey, contactId) =>
       request(`/api/contacts/${encodeURIComponent(contactId)}/toggle`, { apiKey, method: "POST" }),
   };

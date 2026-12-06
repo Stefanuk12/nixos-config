@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# Which kernel driver owns each GPU. The dGPU toggles between vfio-pci and its host driver.
+# Which kernel driver owns each GPU.
 lspci -nnk | grep -EiA3 'VGA compatible controller|3D controller|Display controller' \
   | grep -Ei --color=always \
       'VGA compatible controller|3D controller|Display controller|Kernel driver in use|Kernel modules'

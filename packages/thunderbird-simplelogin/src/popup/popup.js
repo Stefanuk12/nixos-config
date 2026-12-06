@@ -1,19 +1,13 @@
 "use strict";
 
-// The compose-window panel. Every decision is made in the background page; this only renders the
-// answer and sends intents back, so the badge and the panel can't disagree.
+// Every decision is made in the background page, so the badge and the panel can't disagree.
 (() => {
   const $ = (id) => document.getElementById(id);
 
-  // SLIpc retries while the suspended event page restarts, and always resolves - a total failure
-  // arrives as { ok: false, unreachable: true } rather than null, so no caller can leave the panel
-  // frozen on the markup's placeholder text.
   const send = (type, payload = {}) => SLIpc.send(type, payload);
 
-  // Populated once per open, then patched in place as actions complete.
   let ctx = { tabId: null, status: null, snapshot: null, settings: null };
 
-  // Just the words; the banner's colour comes from a `state-*` class.
   const PILL = {
     "no-key": "Setup",
     stale: "No data",
@@ -29,12 +23,8 @@
     error: "Error",
   };
 
-  // An unreachable reply carries its own diagnosis; anything else is a refusal we can explain.
   const failure = (res, fallback) => res?.error || fallback;
 
-  // A permission declared in the manifest but never granted means its whole API namespace is
-  // undefined. Thunderbird only re-evaluates the granted set on a version change, so the fix is an
-  // upgrade plus a restart - not something the user could guess from "browser.X is undefined".
   const permissionAdvice = (missing) =>
     `Thunderbird has not granted this add-on: ${missing.join(", ")}. Restart Thunderbird to pick up the update; if that does not clear it, remove and re-add the add-on.`;
 
@@ -56,7 +46,6 @@
       status?.address || (state === "error" ? "Add-on error" : "(no From address)");
     $("banner-detail").textContent = status?.detail || "";
 
-    // The badge only carries three characters, so the full send-time promise lives here.
     $("banner-plan").textContent = planText(status, ctx.settings);
 
     const actions = $("banner-actions");
@@ -71,7 +60,6 @@
     if (state === "error" || state === "stale") {
       actions.append(button("Retry", "primary", refresh));
     }
-    // Stops a second alias being made for a site that already has one.
     if (status?.suggestion) {
       actions.append(button(`Use ${status.suggestion.alias}`, "primary", () => apply(status.suggestion.alias)));
     }
@@ -82,14 +70,11 @@
     if (!status || !settings) return "";
     const reverse = settings.sendMode === "reverse-alias";
 
-    // First: the one case where the compose window shows an address nobody typed.
     const prefix = status.autoApplied ? `${status.autoApplied} ` : "";
     return prefix + sendPlan(status, reverse);
   }
 
   function sendPlan(status, reverse) {
-    // In reverse-alias mode the alias lives in the add-on, not the From field, so say where to look
-    // rather than leaving the compose window looking untouched.
     const where = status.chosenInPanel
       ? "This alias is selected here; the From field stays on your normal identity. "
       : "";
@@ -148,7 +133,6 @@
         : "No aliases on this account yet.";
     }
 
-    // Never imply the list is complete when it isn't.
     if (ctx.snapshot?.truncated) {
       showNotice(`Showing the first ${aliases.length} aliases; the account has more.`, "info");
     }
@@ -181,8 +165,7 @@
 
     main.append(email, meta);
 
-    // Behind a disclosure: the list is mostly used for picking, and a Delete button on every row
-    // is a hazard.
+    // Behind a disclosure: a Delete button on every row is a hazard.
     const tools = buildTools(alias);
     const more = button("⋯", "ghost more", () => {
       tools.hidden = !tools.hidden;
@@ -230,7 +213,6 @@
     return tools;
   }
 
-  // Re-renders from whatever the server settled on.
   async function run(el, work) {
     showNotice("");
     el.disabled = true;
@@ -269,7 +251,6 @@
     if (!$("new-prefix").value) {
       $("new-prefix").value = ctx.snapshot?.options?.prefix_suggestion || "";
     }
-    // Seeded from the From field, so the form agrees with what create-on-send would have done.
     if (!$("new-name").value) $("new-name").value = ctx.status?.displayName || "";
     renderPreview();
   }
@@ -281,8 +262,6 @@
     const preview = $("create-preview");
     const valid = prefix && SLClassify.PREFIX_RE.test(prefix) && suffix;
 
-    // Rendered as the recipient will see it, so an unintended display name shows up before the
-    // alias is created.
     preview.textContent = prefix
       ? valid
         ? name ? `${name} <${prefix}${suffix}>` : `${prefix}${suffix}`
@@ -348,8 +327,6 @@
   async function refresh() {
     showNotice("");
     const res = await send("sl:refresh", { tabId: ctx.tabId });
-    // The background page may have been suspended since this panel opened; load() re-establishes
-    // it or reports the failure.
     if (!res) return load();
     if (res.error) showNotice(res.error.message || String(res.error));
     if (res.snapshot) ctx.snapshot = res.snapshot;
@@ -367,14 +344,12 @@
   }
 
   async function load() {
-    // A popup owned by a compose window doesn't always turn up in a tabs.query, hence the
-    // background page's last-seen tab as a fallback.
     let tabId = null;
     try {
       const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
       tabId = tab?.id ?? null;
     } catch {
-      /* fall back to the background page's view */
+      /* the background page falls back to its last-seen tab */
     }
 
     const res = await send("sl:context", { tabId });
@@ -386,7 +361,6 @@
 
     ctx = { ...ctx, ...res, tabId: res.tabId ?? tabId };
     if (res.error) showNotice(res.error.message || String(res.error));
-    // A missing permission explains itself; a listener that merely failed does not.
     else if (res.missing?.length) showNotice(permissionAdvice(res.missing));
     else if (res.startupProblems?.length) {
       showNotice(`Some features did not start: ${res.startupProblems.join("; ")}`);

@@ -299,7 +299,6 @@ let
     exec "$@"
   '';
 
-  # Per-key value type: any UE-serialisable scalar.
   scalarType = lib.types.oneOf [
     lib.types.bool
     lib.types.int
@@ -467,7 +466,7 @@ in
       dbd-launch
     ];
 
-    # Re-apply on every switch; DBD overwrites these on save, so you can also run `patch-dbd-settings` manually after closing the game.
+    # DBD overwrites these on save; rerun `patch-dbd-settings` after closing the game.
     home.activation.patchDbdSettings = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
       $DRY_RUN_CMD ${patch-dbd-settings}/bin/patch-dbd-settings || true
     '';

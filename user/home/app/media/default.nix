@@ -6,6 +6,7 @@
     ./flstudio.nix
     ./getmedia.nix
     ./jdownloader.nix
+    ./k702_eq.nix
     ./libation.nix
     ./losslesscut.nix
     ./nuvio.nix

@@ -156,10 +156,8 @@ let
         wait = "--wait" in args
         positional = [a for a in args if not a.startswith("--")]
 
-        # Steam keeps localconfig.vdf in memory and rewrites it on exit, so patching underneath a
-        # running Steam is pointless — it clobbers the file and never re-reads it. Without --wait
-        # we therefore return immediately instead of stalling a home-manager switch; the path unit
-        # fires on the write Steam makes as it exits, and re-runs this with --wait.
+        # A running Steam rewrites localconfig.vdf on exit, clobbering any patch. Without --wait,
+        # return so a switch never blocks; the path unit re-runs this with --wait on that write.
         if steam_running():
             if not wait:
                 print("Steam is running — deferring; "
@@ -229,14 +227,12 @@ in
   config = lib.mkIf cfg.enable {
     home.packages = [ patch-steam-launch-options ];
 
-    # Patches straight away when Steam is closed, and returns immediately when it is not — a
-    # switch never blocks on Steam. The deferred case is picked up by the units below.
     home.activation.patchSteamLaunchOptions =
       lib.hm.dag.entryAfter [ "writeBoundary" ] ''
         $DRY_RUN_CMD ${patch-steam-launch-options}/bin/patch-steam-launch-options || true
       '';
 
-    # Start the path watcher after a switch; else it stays dead until next login.
+    # Otherwise the path watcher stays dead until next login.
     home.activation.startSteamLaunchPath =
       lib.hm.dag.entryAfter [ "reloadSystemd" ] ''
         $DRY_RUN_CMD ${pkgs.systemd}/bin/systemctl --user start \
@@ -247,9 +243,7 @@ in
       Unit.Description = "Apply declarative Steam launch options";
       Service = {
         Type = "oneshot";
-        # --wait only here, never in the activation path: this unit is triggered by the write
-        # Steam makes as it shuts down, so it needs the 5-second stability check to avoid racing
-        # that final write. Hard timeout keeps a wedged Steam from pinning the unit forever.
+        # --wait's stability check avoids racing Steam's final write; the timeout covers a wedged Steam.
         TimeoutStartSec = "300s";
         ExecStart =
           "${patch-steam-launch-options}/bin/patch-steam-launch-options --wait";

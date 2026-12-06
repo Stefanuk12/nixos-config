@@ -1,4 +1,4 @@
-# Declarative libvirt domain builder for Windows guests, with hardened (anti-detection) and default profiles; macOS uses ./mkMacOSVM.nix.
+# Windows domain builder with a hardened (anti-detection) and a default profile.
 
 cfg:
 
@@ -16,7 +16,6 @@ let
   mem         = cfg.memory or 16;
   memUnit     = cfg.memoryUnit or "G";
 
-  # hugepages: accepts bool (true = default page size) or attrset
   hpCfg       = cfg.hugepages or false;
   hpEnabled   = if builtins.isAttrs hpCfg then hpCfg.enable or false else hpCfg;
   hpSize      = if builtins.isAttrs hpCfg then hpCfg.size or null else null;
@@ -40,7 +39,7 @@ let
 
   hard        = cfg.hardening or {};
   hardened    = hard.enable or false;
-  # kvm-pv-enforce-cpuid can crash the guest on unadvertised PV MSRs, so it stays off until the guest is confirmed stable.
+  # kvm-pv-enforce-cpuid can crash the guest on unadvertised PV MSRs.
   enforcePvCpuid = hard.enforcePvCpuid or false;
   emulator    = if hardened && hard ? emulator
                 then hard.emulator
@@ -55,12 +54,12 @@ let
   gpuRomFile  = gpuCfg.romFile or null;
   hasGpu      = gpuAddrs != [];
 
-  # USB passthrough by integer vendor:product (libvirt reads base-0); domains.nix marks these startupPolicy='optional'.
+  # Integer vendor/product ids; libvirt reads them base-0.
   usbCfg      = cfg.usb or {};
   usbDevices  = usbCfg.devices or [];
   hasUsb      = usbDevices != [];
 
-  # Looking Glass KVMFR shmem: 32M for 1080p/1200p, 64M for 1440p, 128M for 4K (double each for HDR).
+  # KVMFR shmem: 32M for 1080p/1200p, 64M for 1440p, 128M for 4K; double each for HDR.
   lg          = cfg.lookingGlass or {};
   lgEnabled   = lg.enable or false;
   lgSize      = lg.memSize or 67108864;
@@ -70,24 +69,21 @@ let
   tpmEnabled  = cfg.tpm or false;
   spiceEnabled = cfg.spice or false;
 
-  # evdev input devices passed straight through to the host for lower latency than USB.
   evdevInputs = cfg.evdev or [];
 
   extraDevices   = cfg.extraDevices or {};
   extraQemuArgs  = cfg.extraQemuArgs or [];
 
-  # Hugepages cut TLB misses; null hpSize uses the host default (2MB), while 1GB pages need size = 1 plus host boot.kernelParams.
   memoryBackingSection = optionalAttrs hpEnabled {
     memoryBacking = {
       hugepages = if hpSize != null
         then { page = { size = hpSize; unit = hpUnit; }; }
         else {};
-      nosharepages = {};  # Prevent KSM merging (security)
-      locked = {};        # Prevent host from swapping VM memory
+      nosharepages = {};
+      locked = {};
     };
   };
 
-  # pinTo maps vCPUs to host cores in order; hostCores are reserved for emulator + iothread overhead.
   pinningSection = optionalAttrs hasPinning {
     vcpu = { placement = "static"; count = vcpuCount; };
     cputune = {
@@ -100,7 +96,7 @@ let
     };
   };
 
-  # Domain UUID is NOT the guest SMBIOS UUID — spoof SMBIOS separately via qemu:commandline -smbios type=1,uuid=...
+  # The domain UUID is not the guest SMBIOS UUID; that comes from -smbios.
   osSection = {
     type = "hvm";
     arch = "x86_64";
@@ -132,7 +128,7 @@ let
       (map (n: { policy = "disable"; name = n; }) featDis);
   };
 
-  # Hardened uses native TSC with paravirtual clocks off (kvmclock/hypervclock leak the hypervisor); default uses standard Windows timers with Hyper-V enlightenments.
+  # kvmclock/hypervclock leak the hypervisor, so hardened runs on native TSC.
   clockSection = if hardened then {
     offset = "localtime";
     timer = [
@@ -153,7 +149,7 @@ let
     ];
   };
 
-  # Hardened disables all Hyper-V enlightenments and hides KVM/PMU/vmport/PS2 to dodge anti-cheat fingerprinting, while vendor_id state=on fixes NVIDIA Code 43 on unpatched KVM.
+  # Hardened hides every Hyper-V/KVM tell from anti-cheat; vendor_id avoids NVIDIA Code 43 on unpatched KVM.
   featuresSection = if hardened then {
     acpi = {}; apic = {};
     hyperv = {
@@ -204,7 +200,7 @@ let
     smm.state = secureBoot;
   };
 
-  # Disk bus for anti-detection: sata (safest, no virtio fingerprint), nvme (realistic), or virtio (fastest but detectable).
+  # sata by default: virtio is fastest but fingerprintable.
   mkDisk = idx: d: {
     type = "file";
     device = "disk";
@@ -258,12 +254,10 @@ let
     };
     alias.name = "hostdev${toString idx}";
   } // optionalAttrs (gpuRomFile != null && (addr.function or 0) == 0) {
-    # VBIOS goes on the GPU function only (the audio function has no option ROM); OVMF runs the
-    # ROM's UEFI GOP to init the passthrough card.
+    # The audio function has no option ROM.
     rom.file = gpuRomFile;
   };
 
-  # USB hostdev lands on the emulated xHCI bus; managed=true detaches it from the host driver on start and reattaches on stop.
   mkUsbHostdev = u: {
     mode = "subsystem";
     type = "usb";
@@ -307,15 +301,14 @@ let
         address = { type = "pci"; domain = 0; bus = 3; slot = 0; function = 0; }; }
     ];
 
-    # No virtual video device — avoids virtualised-GPU vendor IDs and is required for Looking Glass.
+    # Avoids virtual-GPU vendor IDs; Looking Glass needs it.
     video.model.type = "none";
 
     watchdog = { model = "itco"; action = "reset"; };
 
-    # No virtio balloon — no dynamic RAM and no virtio fingerprint.
     memballoon.model = "none";
   } // optionalAttrs (net != null) {
-    # Never virtio here — e1000e or bridge, or the guest is trivially detectable.
+    # Never virtio: trivially detectable.
     interface = [({
       type = net.type or "bridge";
       mac.address = net.mac;
@@ -326,7 +319,6 @@ let
       address = { type = "pci"; domain = 0; bus = net.pciBus; slot = 0; function = 0; };
     })];
   } // optionalAttrs tpmEnabled {
-    # TPM emulation requires swtpm on the host
     tpm = {
       model = "tpm-crb";
       backend = { type = "emulator"; version = "2.0"; };
@@ -343,8 +335,7 @@ let
       type = audioCfg.backend or "pipewire";
       input.mixingEngine = false;
       output.mixingEngine = false;
-      # Only the session-socket backends take runtimeDir, and a VM wanting one cannot start
-      # before that user has logged in.
+      # A VM using a session-socket backend can't start before that user has logged in.
     } // optionalAttrs (builtins.elem (audioCfg.backend or "pipewire") [ "pipewire" "pulseaudio" ]) {
       runtimeDir = "/run/user/${toString (audioCfg.uid or 1000)}";
     };
@@ -354,9 +345,14 @@ let
       { bus = "usb"; type = "spicevmc"; }
     ];
     graphics = {
-      type = "spice"; port = "-1"; tlsPort = "-1";
-      autoport = true; listen.type = "address";
-    };
+      type = "spice";
+      listen.type = "address";
+    } // (if lgEnabled then {
+      # Fixed so the Looking Glass client's input can't land on whichever VM autoport gave 5900.
+      port = 5950; autoport = false;
+    } else {
+      port = -1; tlsPort = -1; autoport = true;
+    });
   } // optionalAttrs (hasGpu || hasUsb) {
     hostdev = (optionals hasGpu (indexed mkHostdev gpuAddrs))
               ++ (optionals hasUsb (map mkUsbHostdev usbDevices));
@@ -384,7 +380,6 @@ let
       (mkArg "file=${hard.acpiBattery}")
     ];
 
-  # IVSHMEM for Looking Glass — the KVMFR kernel module provides DMA GPU transfers via shared memory.
   lgArgs = optionals lgEnabled [
     (mkArg "-device")
     (mkArg ''{"driver":"ivshmem-plain","id":"shmem0","memdev":"looking-glass"}'')
@@ -399,7 +394,7 @@ let
     qemu-commandline.arg = allQemuArgs;
   };
 
-  # SSD-backed qcow2 only: rotation_rate=1 marks it non-rotational and discard_granularity=512 is a realistic value.
+  # Make the qcow2 look like a real SSD.
   qemuOverrideSection = optionalAttrs hardened {
     qemu-override.device = {
       alias = "sata0-0-0";
@@ -410,7 +405,7 @@ let
     };
   };
 
-  # S3/S4 sleep states are advertised because real hardware supports them and their absence is a detection vector.
+  # Missing S3/S4 is a detection vector.
   miscSection = {
     on_poweroff = "destroy";
     on_reboot = "restart";

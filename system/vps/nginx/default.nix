@@ -1,8 +1,7 @@
 { lib, config, ... }:
 
 let
-  # Cloudflare Authenticated Origin Pull (mTLS): the CF-IP firewall allowlist is shared by all
-  # tenants, so reject any origin-pull without our client cert. The Cf-Worker 403 is defence in depth.
+  # The Cloudflare IP allowlist is shared by all tenants, so require our AOP client cert.
   mtlsOriginPull = ''
     ssl_client_certificate ${./cf-aop-ca.pem};
     ssl_verify_client on;

@@ -7,5 +7,4 @@
   psvr2-unity-setup = pkgs.callPackage ./psvr2-unity-setup.nix { };
   psvr2-updater = pkgs.callPackage ./psvr2-updater.nix { };
   steamvr-linux-fixes = pkgs.callPackage ./steamvr-linux-fixes.nix { };
-  xr-hardware = pkgs.callPackage ./xr-hardware.nix { };
 }

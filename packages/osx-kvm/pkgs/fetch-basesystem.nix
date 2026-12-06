@@ -1,9 +1,7 @@
-# BaseSystem fetcher wrapping OSX-KVM's fetch-macOS-v2.py; Apple's recovery URLs aren't pin-able so the download runs at user-time (default target $OSX_KVM_DIR or ~/.local/share/osx-kvm).
+# Apple's recovery URLs can't be pinned, so the download runs at user time.
 #
 #   nix run .#fetch-basesystem            # interactive picker
 #   nix run .#fetch-basesystem-sonoma     # non-interactive, fixed version
-#
-# `mkFetcher` is exposed for custom shortnames or baked-in default args.
 
 { lib, fetchurl, writeShellApplication, python3, qemu-utils }:
 
@@ -13,7 +11,7 @@ let
     sha256 = "1wymbc6hj25hw8mp0km7nypr7vqmmlazaql034r5spr6plk6vb1r";
   };
 
-  # --shortname options accepted by fetch-macOS-v2.py; when set, upstream picks board-id/MLB from boards.json and skips the interactive picker.
+  # fetch-macOS-v2.py --shortname values.
   shortnames = [
     "high-sierra" "mojave" "catalina" "big-sur" "monterey"
     "ventura" "sonoma" "sequoia" "tahoe"
@@ -40,7 +38,7 @@ let
         cd "$target_dir"
 
         echo "Fetching macOS recovery${label} into $target_dir ..."
-        # Defaults first, user args last so argparse last-wins lets callers override.
+        # argparse is last-wins, so user args override the defaults.
         python3 ${fetcherSrc} ${defaultArgs} "$@"
 
         if [ -f BaseSystem.dmg ] && [ ! -f BaseSystem.img ]; then

@@ -207,7 +207,7 @@ in
           fi
           export PIA_USER PIA_PASS
 
-          # manual-connections uses relative paths + a hardcoded /opt/piavpn-manual state dir, so copy to a writable scratch dir and rewrite the path.
+          # manual-connections uses relative paths and a hardcoded /opt/piavpn-manual state dir.
           work=$(mktemp -d)
           trap 'rm -rf "$work"' EXIT
           cp -rT ${piaSrc} "$work"
@@ -217,14 +217,13 @@ in
             | xargs -0 -r sed -i "s|/opt/piavpn-manual|$work/state|g"
           cd "$work"
 
-          # Resolved here rather than baked into the unit, so pia-region can change it by
-          # writing the file and restarting us. Empty means lowest-latency auto-select.
+          # Read at runtime so pia-region can change it. Empty means lowest-latency auto-select.
           region=${lib.escapeShellArg (if cfg.region == null then "" else cfg.region)}
           if [ -s ${regionFile} ]; then
             region=$(cat ${regionFile})
           fi
 
-          # run_setup.sh runs non-interactively with AUTOCONNECT=true (lowest-latency region) or AUTOCONNECT=false + PREFERRED_REGION=<id>, else it prompts.
+          # run_setup.sh prompts unless one of these two combinations is set.
           if [ -n "$region" ]; then
             export AUTOCONNECT=false PREFERRED_REGION="$region"
           else
@@ -328,9 +327,7 @@ in
         launcher = pkgs.writeShellScriptBin "helium-vpn" ''
           set -eu
 
-          # With the socket present, this exec only forwards the command line to the confined
-          # process and exits; without it, the same exec would open the profile out here,
-          # unconfined. So never reach it until the service is actually up.
+          # Without the socket, the exec below would open the profile here, unconfined.
           if [ ! -S ${socket} ]; then
             ${pkgs.systemd}/bin/systemctl start helium-vpn.service
             for _ in $(${pkgs.coreutils}/bin/seq 100); do
@@ -341,7 +338,6 @@ in
               echo "helium-vpn.service did not come up; is the ${ns} namespace running?" >&2
               exit 1
             fi
-            # The service opened its own startup window, so a bare launch is already served.
             if [ "$#" -eq 0 ]; then exit 0; fi
           fi
 
@@ -467,7 +463,7 @@ in
               printf '%s\n' "$region" > ${regionFile}
             fi
 
-            # Restarting ${ns} kills anything bound to it, so put back whatever was up.
+            # Restarting ${ns} kills anything bound to it.
             running=""
             for unit in ${lib.escapeShellArgs confinedUnits}; do
               if systemctl is-active --quiet "$unit"; then running="$running $unit"; fi

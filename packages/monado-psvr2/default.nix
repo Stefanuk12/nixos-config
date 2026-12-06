@@ -19,8 +19,7 @@ monado.overrideAttrs (prev: {
   # Both nixpkgs patches are against v25.1.0 and the branch already carries them.
   patches = [ ];
 
-  # option_with_deps would pick it up anyway; explicit so a missing dep fails the build here
-  # rather than silently producing a runtime with no PSVR2 support.
+  # Explicit so a missing dep fails the build instead of silently dropping PSVR2 support.
   cmakeFlags = prev.cmakeFlags ++ [ (lib.cmakeBool "XRT_BUILD_DRIVER_PSVR2" true) ];
 
   meta = prev.meta // {

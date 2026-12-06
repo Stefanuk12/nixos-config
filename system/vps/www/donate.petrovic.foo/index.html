@@ -7,12 +7,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>give me money</title>
 
-    <!-- Dark mode + theme -->
     <meta name="color-scheme" content="dark light" />
     <meta name="theme-color" content="#0b0d10" media="(prefers-color-scheme: dark)">
     <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 
-    <!-- Social embed (Open Graph / Twitter) -->
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://donate.petrovic.foo/" />
     <meta property="og:site_name" content="donate.petrovic.foo" />
@@ -106,7 +104,6 @@
         }
 
         section {
-            /* headers only – no container box */
             border: none;
             border-radius: 0;
             padding: 0;
@@ -191,7 +188,6 @@
             border: 1px dashed var(--line);
             border-radius: 8px;
             position: relative;
-            /* for the copied badge */
         }
 
         .addr-row {
@@ -200,7 +196,6 @@
             gap: 8px;
         }
 
-        /* Make address text interactive */
         .addr [data-copy] {
             cursor: pointer;
         }
@@ -214,7 +209,6 @@
             outline: none;
         }
 
-        /* Highlight the dashed box itself on hover/focus of the address */
         .addr:has([data-copy]:hover),
         .addr:has([data-copy]:focus-visible) {
             border-color: color-mix(in oklab, var(--ok) 70%, white 0%);
@@ -243,10 +237,9 @@
             pointer-events: none;
         }
 
-        /* Reserve space on the right so the badge doesn't overlap address text */
+        /* Keep the badge off the address text */
         .addr.copied .addr-row {
             padding-right: 64px;
-            /* slightly closer to the badge */
         }
 
         @keyframes addrPulse {
@@ -346,7 +339,6 @@
             }
         }
 
-        /* USDT grouping */
         .item.usdt {
             flex-direction: column;
             align-items: stretch;
@@ -416,7 +408,6 @@
             <section aria-labelledby="crypto">
                 <h2 id="crypto">Crypto</h2>
                 <div class="list" role="list">
-                    <!-- LTC -->
                     <div class="item" role="listitem">
                         <div class="left">
                             <div class="label">Litecoin (LTC)</div>
@@ -430,7 +421,6 @@
                         </div>
                     </div>
 
-                    <!-- USDT grouped -->
                     <div class="item usdt" role="listitem">
                         <div class="left">
                             <div class="label">Tether USD (USDT)</div>
@@ -497,7 +487,6 @@
             }, 1500);
         }
 
-        // Click to copy on address code elements
         document.addEventListener('click', async (e) => {
             const code = e.target.closest('.addr [data-copy]');
             if (!code) return;
@@ -509,7 +498,6 @@
             }
         });
 
-        // Keyboard support (Enter/Space)
         document.addEventListener('keydown', async (e) => {
             const target = e.target.closest('.addr [data-copy]');
             if (!target) return;

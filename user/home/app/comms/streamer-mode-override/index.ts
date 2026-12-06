@@ -6,14 +6,8 @@
 import definePlugin from "@utils/types";
 import { FluxDispatcher } from "@webpack/common";
 
-// Discord's "Automatically Enable/Disable" is a pure function of "is a detected streaming app
-// running", re-evaluated whenever the running-game list changes, so turning streamer mode off by
-// hand is undone within seconds while OBS stays open. There is no manual-override state to set.
-//
-// Auto and manual toggles arrive as the same STREAMER_MODE_UPDATE dispatch with nothing to tell
-// them apart, so this doesn't try: any disable arms the override, and while armed every re-enable
-// is undone. The override is disarmed once the detected app is gone, which is the point Discord
-// would have turned streamer mode off anyway.
+// Discord's auto mode re-enables streamer mode while OBS runs, and auto/manual toggles are
+// indistinguishable, so any disable arms the override until OBS exits.
 
 let overridden = false;
 
@@ -40,7 +34,7 @@ export default definePlugin({
 
             if (!overridden) return;
 
-            // Deferred: re-entering the dispatcher from inside a handler is not allowed.
+            // Can't re-enter the dispatcher from inside a handler.
             setTimeout(() => FluxDispatcher.dispatch({ type: "STREAMER_MODE_UPDATE", key: "enabled", value: false }), 0);
         },
 

@@ -1,5 +1,3 @@
-/* Follows the host theme rather than committing to one, so the panel does not
-   glare white inside a dark Thunderbird. */
 :root {
   --bg: #ffffff;
   --fg: #1f2328;
@@ -46,8 +44,6 @@ body {
   color: var(--fg);
 }
 
-/* ---- banner ---- */
-
 .banner { padding: 0.75rem; border-bottom: 1px solid var(--border); }
 .banner-row { display: flex; align-items: center; gap: 0.5rem; }
 
@@ -90,8 +86,6 @@ body {
 }
 
 .actions { display: flex; gap: 0.4rem; margin-top: 0.6rem; flex-wrap: wrap; }
-
-/* ---- controls ---- */
 
 button {
   font: inherit;
@@ -139,8 +133,6 @@ input:focus, select:focus, button:focus-visible {
 }
 .notice.info { background: var(--info-bg); color: var(--accent); }
 
-/* ---- alias list ---- */
-
 .aliases {
   list-style: none;
   margin: 0;
@@ -160,8 +152,6 @@ input:focus, select:focus, button:focus-visible {
 .alias-top { display: flex; align-items: center; gap: 0.5rem; }
 .alias-top button.more { flex: none; padding: 0.2rem 0.4rem; line-height: 1; }
 
-/* Management controls stay folded away: the list is mostly used for picking,
-   and a Delete button on every visible row is an accident waiting to happen. */
 .alias-tools {
   display: flex;
   flex-wrap: wrap;
@@ -181,8 +171,6 @@ input:focus, select:focus, button:focus-visible {
 .alias-meta { color: var(--muted); font-size: 0.75rem; margin-top: 0.1rem; }
 
 .empty { padding: 1rem 0.75rem; margin: 0; color: var(--muted); text-align: center; }
-
-/* ---- create ---- */
 
 .create { border-top: 1px solid var(--border); }
 .create summary { padding: 0.5rem 0.75rem; cursor: pointer; user-select: none; }

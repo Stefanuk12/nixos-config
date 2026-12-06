@@ -18,8 +18,7 @@
   boot.lanzaboote = {
     enable = true;
     pkiBundle = "/var/lib/sbctl";
-    # Unset means keep ALL, which fills the 1.3G ESP and breaks bootloader installs; each
-    # generation is ~165MB here.
+    # Unset keeps all, filling the 1.3G ESP (~165MB per generation).
     configurationLimit = 5;
   };
 }

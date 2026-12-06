@@ -1,5 +1,3 @@
-# macOS VM without GPU passthrough; ../lib/mkMacOSVM.nix does the work, this is just identity.
-
 { pkgs, osxKvm, ... }:
 
 let
@@ -9,8 +7,7 @@ let
 
     plistOverrides = {
       Misc.Security = {
-        # Upstream ships Vault = "Secure", which halts OpenCore at "Configuration requires vault
-        # but no vault provided!" — this image isn't vaulted. "Optional" uses one only if present.
+        # Upstream's "Secure" halts OpenCore: this image isn't vaulted.
         Vault = "Optional";
       };
     };
