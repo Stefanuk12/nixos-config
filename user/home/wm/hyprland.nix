@@ -333,6 +333,7 @@ in
       window_rule = [
         { match.title = "FreeRDP:.*"; float = true; stay_focused = true; }
         { match.title = "^Keybinds$"; float = true; size = "900 700"; center = true; }
+        { match.class = "^it\\.catboy\\.ripdrag$"; pin = true; move = "cursor_x-(window_w*0.5) cursor_y-(window_h*0.5)"; }
         # Exempt LG from the monitor's vrr 2; tiled, it is recomposited into HDR every frame.
         { match.class = "^looking-glass-client$"; no_vrr = true; fullscreen = true; }
         # FL's titleless 800x800 WebView host window shows under Wine and closing it quits FL.
@@ -380,6 +381,7 @@ in
         (bind "SUPER + A" "App launcher" (exec "${noctalia} msg panel-toggle launcher") { })
         (bind "SUPER + TAB" "Window switcher" (exec "${noctalia} msg window-switcher") { })
         (bind "SUPER + V" "Clipboard history" (exec "${noctalia} msg panel-toggle clipboard") { })
+        (bind "SUPER + D" "Drag copied files" (exec "drag-clipboard") { })
         (bind "SUPER + N" "Control centre" (exec "${noctalia} msg panel-toggle control-center") { })
         (bind "SUPER + L" "Lock screen" (exec "${noctalia} msg session lock") { })
         (bind "CONTROL + ALT + Delete" "Session menu" (exec "${noctalia} msg panel-toggle session") { })

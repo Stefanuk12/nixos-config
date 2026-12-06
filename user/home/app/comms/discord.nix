@@ -5,13 +5,14 @@ let
   userplugins = {
     streamerModeOverride = ./streamer-mode-override;
     autoPopoutCameras = ./auto-popout-cameras;
+    dropLocalFiles = ./drop-local-files;
   };
 
   vencord-userplugins = pkgs.vencord.overrideAttrs (old: {
     preBuild = (old.preBuild or "") + lib.concatStrings (
       lib.mapAttrsToList (name: src: ''
         mkdir -p src/userplugins/${name}
-        cp ${src}/index.ts src/userplugins/${name}/
+        cp ${src}/*.ts src/userplugins/${name}/
         chmod -R u+w src/userplugins/${name}
       '') userplugins
     );
@@ -76,6 +77,7 @@ in
       ShowHiddenChannels.enabled = false;
       StreamerModeManualOverride.enabled = true;
       AutoPopoutCameras.enabled = true;
+      DropLocalFiles.enabled = true;
       Translate.enabled = true;
       Unindent.enabled = true;
       ValidReply.enabled = true;

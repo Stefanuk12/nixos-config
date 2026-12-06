@@ -115,9 +115,14 @@ in
   systemd.services.g95nc-hdmi-at-boot = {
     wantedBy = [ "greetd.service" ];
     after = [ "systemd-modules-load.service" ];
+    # The monitor doesn't answer DDC for a while after a cold power-on.
+    startLimitBurst = 20;
+    startLimitIntervalSec = 90;
     serviceConfig = {
       Type = "oneshot";
       ExecStart = "${lib.getExe monitorInput} hdmi";
+      Restart = "on-failure";
+      RestartSec = 3;
     };
   };
 
