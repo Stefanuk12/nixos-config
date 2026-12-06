@@ -79,6 +79,8 @@
     sls-steam.inputs.nixpkgs.follows = "nixpkgs";
     jackbox-megapicker-patcher.url = "github:Stefanuk12/jackbox_megapicker_patcher";
     jackbox-megapicker-patcher.inputs.nixpkgs.follows = "nixpkgs";
+    omp-nix.url = "github:yuxqiu/omp-nix";
+    omp-nix.inputs.nixpkgs.follows = "nixpkgs";
   };
 
   outputs =
@@ -93,6 +95,7 @@
       homeOverlays = [
         inputs.noctalia.overlays.default
         inputs.helium.overlays.default
+        inputs.omp-nix.overlays.default
         # Helium's native translate (0.13.4.1) is macOS-only; drop once it reaches Linux. Baked in
         # so exec-once and the .desktop entry resolve the same store path; the flags must match
         # user/home/app/browser/helium.nix. Chrome-branded 137+ removed --load-extension, unbranded

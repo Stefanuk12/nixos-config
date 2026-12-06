@@ -13,5 +13,6 @@
     ./nixfmt.nix
     ./latex.nix
     ./ida.nix
+    ./omp.nix
   ];
 }

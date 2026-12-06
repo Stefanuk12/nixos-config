@@ -718,6 +718,26 @@
         "type": "github"
       }
     },
+    "omp-nix": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796535038,
+        "narHash": "sha256-x7skWTcivHY896eBgXyCNxlWtakcYAPZE1QSTBYTZ5Y=",
+        "owner": "yuxqiu",
+        "repo": "omp-nix",
+        "rev": "71f0e630e161980b3cb27dbf29ce952669998b64",
+        "type": "github"
+      },
+      "original": {
+        "owner": "yuxqiu",
+        "repo": "omp-nix",
+        "type": "github"
+      }
+    },
     "osu-collect": {
       "inputs": {
         "nixpkgs": [
@@ -893,6 +913,7 @@
         "nixvirt": "nixvirt",
         "noctalia": "noctalia",
         "noctalia-greeter": "noctalia-greeter",
+        "omp-nix": "omp-nix",
         "osu-collect": "osu-collect",
         "osx-kvm": "osx-kvm",
         "pia-confinement": "pia-confinement",

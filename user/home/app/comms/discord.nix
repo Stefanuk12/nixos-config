@@ -1,4 +1,4 @@
-{ lib, pkgs, ... }:
+{ config, lib, pkgs, ... }:
 
 let
   # The plugins add no npm deps, so pnpmDeps is untouched.
@@ -20,6 +20,9 @@ let
 in
 {
   programs.vesktop.enable = true;
+  # Vesktop rewrites settings.json at runtime, replacing the HM symlink. The module keys
+  # home.file by absolute path, so xdg.configFile here would define a second, sourceless entry.
+  home.file."${config.xdg.configHome}/vesktop/settings.json".force = true;
 
   # Both needed: the module re-overrides with `withSystemVencord = cfg.vencord.useSystem`.
   programs.vesktop.vencord.useSystem = true;
