@@ -262,23 +262,21 @@ let
     mode = "subsystem";
     type = "usb";
     managed = u.managed or true;
+    # Else a VM refuses to start whenever the device (e.g. the PSVR2) is unplugged.
     source = {
+      startupPolicy = u.startupPolicy or "optional";
       vendor.id = u.vendor;
       product.id = u.product;
     };
   };
 
-  mkEvdev = e:
-    let hasGrab = e ? grab || e ? grabToggle || e ? repeat;
-    in {
-      type = "evdev";
-      source = if hasGrab then {
-        inherit (e) dev;
-      } // optionalAttrs (e ? grab) { inherit (e) grab; }
-        // optionalAttrs (e ? grabToggle) { inherit (e) grabToggle; }
-        // optionalAttrs (e ? repeat) { inherit (e) repeat; }
-      else { inherit (e) dev; };
-    };
+  mkEvdev = e: {
+    type = "evdev";
+    source = { inherit (e) dev; }
+      // optionalAttrs (e ? grab) { inherit (e) grab; }
+      // optionalAttrs (e ? grabToggle) { inherit (e) grabToggle; }
+      // optionalAttrs (e ? repeat) { inherit (e) repeat; };
+  };
 
   devicesSection = {
     inherit emulator;

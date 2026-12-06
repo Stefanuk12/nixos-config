@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ lib, pkgs, ... }:
 
 let
   # Relaunches via desktop entries, not /proc/<pid>/cmdline: PIDs point at .foo-wrapped binaries
@@ -19,9 +19,9 @@ let
       import sys
       import time
 
-      HYPRCTL = "${pkgs.hyprland}/bin/hyprctl"
-      UWSM = "${pkgs.uwsm}/bin/uwsm"
-      SYSTEMCTL = "${pkgs.systemd}/bin/systemctl"
+      HYPRCTL = "${lib.getExe' pkgs.hyprland "hyprctl"}"
+      UWSM = "${lib.getExe pkgs.uwsm}"
+      SYSTEMCTL = "${lib.getExe' pkgs.systemd "systemctl"}"
 
       STATE = os.path.join(
           os.environ.get("XDG_STATE_HOME", os.path.expanduser("~/.local/state")),
@@ -198,7 +198,7 @@ in
       After = [ "graphical-session.target" ];
     };
     Service = {
-      ExecStart = "${hyprSession}/bin/hypr-session";
+      ExecStart = lib.getExe hyprSession;
       Restart = "on-failure";
       RestartSec = 5;
     };

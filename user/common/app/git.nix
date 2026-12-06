@@ -1,5 +1,4 @@
 {
-  lib,
   config,
   pkgs,
   username,
@@ -10,9 +9,7 @@ let
 in
 {
   home.packages = with pkgs; [
-    git
     git-credential-manager
-    pass
     pass-git-helper
   ];
 
@@ -21,20 +18,16 @@ in
     sopsFile = ../../../secrets/common/gh_pub_read_pat.yaml;
   };
 
-  home.activation.nix-github-token = lib.hm.dag.entryAfter [ "sops-nix" ] ''
-    token=$(cat ${config.sops.secrets.gh_pub_read_pat.path})
-    echo "access-tokens = github.com=$token" > "$HOME/.config/nix/access-tokens"
-    chmod 600 "$HOME/.config/nix/access-tokens"
-  '';
+  sops.templates."nix-access-tokens".content =
+    "access-tokens = github.com=${config.sops.placeholder.gh_pub_read_pat}";
 
   nix.package = pkgs.nix;
   nix.extraOptions = ''
-    !include ${config.home.homeDirectory}/.config/nix/access-tokens
+    !include ${config.sops.templates."nix-access-tokens".path}
   '';
 
   programs.password-store = {
     enable = true;
-    package = pkgs.pass;
     settings = {
       PASSWORD_STORE_DIR = "$XDG_DATA_HOME/password-store";
     };
@@ -51,7 +44,6 @@ in
     };
     credential."https://github.com" = {
       username = userSettings.ghUsername;
-      identityFile = "/home/${username}/.ssh/id_ed25519";
     };
   };
 }

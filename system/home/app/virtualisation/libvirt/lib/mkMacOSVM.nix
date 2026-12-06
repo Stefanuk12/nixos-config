@@ -31,8 +31,7 @@ let
     inherit profile extraKexts extraKextBlocks extraAcpi drivers plistOverrides;
   };
 
-  optionalAttrs = c: a: if c then a else {};
-  optionals     = c: l: if c then l else [];
+  inherit (pkgs.lib) optionalAttrs optionals imap0;
 
   darwinKvmDomainExtras = optionalAttrs darwinKvmStyle {
     memoryBacking.nosharepages = {};
@@ -81,10 +80,10 @@ let
   cputuneSection = optionalAttrs hasPin {
     cputune = {
       emulatorpin.cpuset = pin.hostCores;
-      vcpupin = builtins.genList (i: {
+      vcpupin = imap0 (i: core: {
         vcpu = i;
-        cpuset = toString (builtins.elemAt pin.vmCores i);
-      }) (builtins.length pin.vmCores);
+        cpuset = toString core;
+      }) pin.vmCores;
     };
   };
 
@@ -211,7 +210,7 @@ let
   on_crash    = crashAction;
 
   devices = {
-    emulator = "${pkgs.qemu_kvm}/bin/qemu-system-x86_64";
+    emulator = pkgs.lib.getExe' pkgs.qemu_kvm "qemu-system-x86_64";
 
     disk = [
       # libvirt rejects readonly on SATA and store paths are RO; macOS ignores the bus after UEFI handoff.
@@ -280,9 +279,7 @@ let
       listen = { type = "address"; address = "127.0.0.1"; };
     };
   } // optionalAttrs hasGpu {
-    hostdev = builtins.genList
-      (i: mkHostdev i (builtins.elemAt hostdevs i))
-      (builtins.length hostdevs);
+    hostdev = imap0 mkHostdev hostdevs;
   } // darwinKvmDeviceExtras;
 
   qemu-commandline.arg = darwinKvmQemuPrefix ++ baseQemuArgs ++ mmio64Args ++ netArgs;

@@ -25,7 +25,7 @@ in
     pkgs.freerdp
   ];
 
-  home.file.".config/winapps/winapps.conf".source = ./winapps.conf;
+  xdg.configFile."winapps/winapps.conf".source = ./winapps.conf;
 
   # winapps-setup bakes its store path into the launchers it writes.
   home.activation.winappsLaunchers = lib.hm.dag.entryAfter [ "writeBoundary" ] ''

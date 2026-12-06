@@ -1,10 +1,5 @@
 { lib, pkgs, ... }:
 
-let
-  pinning = import ../libvirt/lib/pinning.nix;
-  hostCores = pinning.hostCores;
-  allCores = pinning.allCores;
-in
 {
   systemd.services."libvirt-nosleep@" = {
     script = ''
@@ -12,39 +7,19 @@ in
     '';
   };
   virtualisation.libvirtd.hooks.qemu = {
-    "cpu-isolate" = lib.getExe (
+    nosleep = lib.getExe (
       pkgs.writeShellApplication {
-        name = "qemu-hook";
+        name = "qemu-nosleep";
 
         runtimeInputs = [
           pkgs.systemd
         ];
 
         text = ''
-          #!/bin/sh
-
-          object=$1
-          command=$2
-
-          case "$object" in
-            win11-base|win11-rblx|win11-rblx-2|gaming|osx-kvm-gpu) pinned=1 ;;
-            *) pinned=0 ;;
+          case "$2" in
+            prepare) systemctl start libvirt-nosleep@"$1" ;;
+            release) systemctl stop libvirt-nosleep@"$1" ;;
           esac
-
-          if [ "$command" = "prepare" ]; then
-            systemctl start libvirt-nosleep@"$object"
-          elif [ "$command" = "started" ] && [ "$pinned" = 1 ]; then
-            systemctl set-property --runtime -- system.slice AllowedCPUs=${hostCores}
-            systemctl set-property --runtime -- user.slice AllowedCPUs=${hostCores}
-            systemctl set-property --runtime -- init.scope AllowedCPUs=${hostCores}
-          elif [ "$command" = "release" ]; then
-            systemctl stop libvirt-nosleep@"$object"
-            if [ "$pinned" = 1 ]; then
-              systemctl set-property --runtime -- system.slice AllowedCPUs=${allCores}
-              systemctl set-property --runtime -- user.slice AllowedCPUs=${allCores}
-              systemctl set-property --runtime -- init.scope AllowedCPUs=${allCores}
-            fi
-          fi
         '';
       }
     );
@@ -59,8 +34,6 @@ in
         ];
 
         text = ''
-          #!/bin/sh
-
           command=$2
 
           if [ "$command" = "prepare" ]; then

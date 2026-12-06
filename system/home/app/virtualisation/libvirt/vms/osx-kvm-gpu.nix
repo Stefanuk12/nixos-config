@@ -31,58 +31,10 @@ let
     cp -r ${vmHideSrc}/VMHide.kext $out
   '';
 
-  profile = {
-    smbios = {
-      productName = "MacPro7,1";
-      serial = "F5KHLBZ1P7QM";
-      mlb = "F5K216700CDK3F7JA";
-      uuid = "2271E506-8817-4932-9AE5-9C6EBF678EAB";
-      romMac = "E0:ED:8C:79:5B:E0";
-    };
+  ocKvm = import ../lib/oc-kvm-fixes.nix;
 
-    bootArgs = "keepsyms=1 agdpmod=pikera npci=0x3000";
-
-    kexts = with osxKvm.kexts; [
-      {
-        name = "Lilu.kext";
-        bundle = Lilu;
-        bundlePath = "Lilu.kext";
-        executablePath = "Contents/MacOS/Lilu";
-      }
-      {
-        name = "VirtualSMC.kext";
-        bundle = VirtualSMC;
-        bundlePath = "VirtualSMC.kext";
-        executablePath = "Contents/MacOS/VirtualSMC";
-      }
-      {
-        name = "WhateverGreen.kext";
-        bundle = WhateverGreen;
-        bundlePath = "WhateverGreen.kext";
-        executablePath = "Contents/MacOS/WhateverGreen";
-        minKernel = "10.0.0";
-      }
-      {
-        name = "AppleALC.kext";
-        bundle = AppleALC;
-        bundlePath = "AppleALC.kext";
-        executablePath = "Contents/MacOS/AppleALC";
-      }
-      {
-        name = "AppleMCEReporterDisabler.kext";
-        bundle = appleMCEReporterDisabler;
-        bundlePath = "AppleMCEReporterDisabler.kext";
-        comment = "Disable MCE reporter on non-ECC guest RAM (MP7,1 board-id)";
-        minKernel = "21.0.0";
-      }
-      {
-        name = "CryptexFixup.kext";
-        bundle = CryptexFixup;
-        bundlePath = "CryptexFixup.kext";
-        executablePath = "Contents/MacOS/CryptexFixup";
-        comment = "Boot Ventura+ under MacPro7,1 SMBIOS";
-        minKernel = "22.0.0";
-      }
+  profile = osxKvm.profiles.mp71 // {
+    kexts = osxKvm.profiles.mp71.kexts ++ [
       {
         name = "VMHide.kext";
         bundle = vmHide;
@@ -90,14 +42,6 @@ let
         executablePath = "Contents/MacOS/VMHide";
         minKernel = "19.0.0";
         comment = "Mask hypervisor CPUID/SMBIOS/ioreg from anti-VM heuristics";
-      }
-    ];
-
-    kextBlocks = [
-      {
-        identifier = "com.apple.driver.AppleTyMCEDriver";
-        enabled = true;
-        comment = "Block AppleTyMCEDriver - panics on MP7,1 without Xeon thermal sensors";
       }
     ];
 
@@ -123,44 +67,10 @@ let
   };
 
   plistOverrides = {
-    Booter.Quirks = {
-      EnableWriteUnprotector = false;
-      RebuildAppleMemoryMap = true;
-      SetupVirtualMap = false;
-      SyncRuntimePermissions = true;
-    };
+    Booter.Quirks = ocKvm.booterQuirks;
 
     Kernel = {
-      Patch = [
-        {
-          Arch = "x86_64";
-          Base = "__ZN17IOPCIConfigurator18IOPCIIsHotplugPortEP16IOPCIConfigEntry";
-          Comment = "CaseySJ | IOPCIIsHotplugPort | Fix PCI bus enumeration on KVM | 13.0+";
-          Count = 1;
-          Enabled = true;
-          Find = {
-            _type = "data";
-            value = "RYQAdUs=";
-          };
-          Identifier = "com.apple.iokit.IOPCIFamily";
-          Limit = 0;
-          Mask = {
-            _type = "data";
-            value = "//8A//8=";
-          };
-          MaxKernel = "25.99.99";
-          MinKernel = "22.0.0";
-          Replace = {
-            _type = "data";
-            value = "AAAA6wA=";
-          };
-          ReplaceMask = {
-            _type = "data";
-            value = "AAAA/wA=";
-          };
-          Skip = 0;
-        }
-      ];
+      Patch = [ ocKvm.iopciHotplugPatch ];
       Quirks = {
         ForceSecureBootScheme = true; # x86 SB matches Apple's verifier
         PanicNoKextDump = true;

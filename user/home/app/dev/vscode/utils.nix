@@ -42,7 +42,7 @@
           installPhase = ''
             runHook preInstall
             mkdir -p $out
-            cp extension.vsix $out/extension.zip
+            cp extension.vsix $out/
             runHook postInstall
           '';
         }
@@ -51,6 +51,6 @@
     in
     pkgs.vscode-utils.buildVscodeMarketplaceExtension {
       mktplcRef = { inherit publisher name version; };
-      vsix = "${vsix}/extension.zip";
+      vsix = "${vsix}/extension.vsix";
     };
 }

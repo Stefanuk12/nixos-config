@@ -1,4 +1,4 @@
-{ config, pkgs, ... }:
+{ config, lib, pkgs, ... }:
 
 let
   mainMonitor = config.userSettings.mainMonitor;
@@ -20,7 +20,7 @@ let
 
       import tomlkit
 
-      HYPRCTL = "${pkgs.hyprland}/bin/hyprctl"
+      HYPRCTL = "${lib.getExe' pkgs.hyprland "hyprctl"}"
       MAIN = "${mainMonitor}"
       SECTIONS = ("osd", "notification")
       OSD_LAYER = "noctalia-osd"
@@ -158,8 +158,6 @@ let
       placer
     ];
     text = ''
-      set -uo pipefail
-
       socket="$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket2.sock"
 
       noctalia-osd-place || true
@@ -184,7 +182,7 @@ in
       After = [ "graphical-session.target" ];
     };
     Service = {
-      ExecStart = "${watcher}/bin/noctalia-osd-follow";
+      ExecStart = lib.getExe watcher;
       Restart = "on-failure";
       RestartSec = 5;
     };

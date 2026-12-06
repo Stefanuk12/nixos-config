@@ -1,7 +1,7 @@
-{ inputs, ... }:
+{ inputs, pkgs, ... }:
 
 {
   home.packages = [
-    inputs.Neve.packages."x86_64-linux".default
+    inputs.Neve.packages.${pkgs.stdenv.hostPlatform.system}.default
   ];
 }

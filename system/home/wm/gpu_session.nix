@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ lib, pkgs, ... }:
 
 let
   hw = import ../../../hosts/home/hardware-profile.nix;
@@ -52,7 +52,7 @@ let
       case "$mode" in
         attached)
           if [ ! -e /dev/dri/rtx5080 ]; then
-            /run/wrappers/bin/sudo -n ${dgpuEnable}/bin/dgpu-enable 2>&1 | logger -t gpu-session \
+            /run/wrappers/bin/sudo -n ${lib.getExe dgpuEnable} 2>&1 | logger -t gpu-session \
               || echo "dgpu-enable failed; running on the iGPU" > "$err"
             udevadm settle --timeout=10 || true
           fi
@@ -60,7 +60,7 @@ let
           ;;
         detached)
           if [ -e /dev/dri/rtx5080 ]; then
-            /run/wrappers/bin/sudo -n ${dgpuDisable}/bin/dgpu-disable 2>&1 | logger -t gpu-session \
+            /run/wrappers/bin/sudo -n ${lib.getExe dgpuDisable} 2>&1 | logger -t gpu-session \
               || echo "dgpu-disable failed (something holds the 5080); run it again once that's closed" > "$err"
           fi
           ;;
@@ -71,12 +71,12 @@ let
 
       # The greeter only shows on HDMI, so an attached session hands the monitor back on the way out.
       if [ "$mode" = attached ]; then
-        ${monitorInput}/bin/g95nc-input dp 2>&1 | logger -t gpu-session &
+        ${lib.getExe monitorInput} dp 2>&1 | logger -t gpu-session &
       else
-        ${monitorInput}/bin/g95nc-input hdmi 2>&1 | logger -t gpu-session &
+        ${lib.getExe monitorInput} hdmi 2>&1 | logger -t gpu-session &
       fi
       uwsm start -e -D Hyprland hyprland.desktop || rc=$?
-      [ "$mode" = attached ] && { ${monitorInput}/bin/g95nc-input hdmi 2>&1 | logger -t gpu-session || true; }
+      [ "$mode" = attached ] && { ${lib.getExe monitorInput} hdmi 2>&1 | logger -t gpu-session || true; }
       exit "''${rc:-0}"
     '';
   };
@@ -85,8 +85,8 @@ let
     [Desktop Entry]
     Name=Hyprland (dGPU ${label})
     Comment=Hyprland with the RTX 5080 ${label}
-    Exec=${launcher}/bin/hyprland-gpu-session ${mode}
-    TryExec=${launcher}/bin/hyprland-gpu-session
+    Exec=${lib.getExe launcher} ${mode}
+    TryExec=${lib.getExe launcher}
     DesktopNames=Hyprland
     Type=Application
   '';
@@ -117,7 +117,7 @@ in
     after = [ "systemd-modules-load.service" ];
     serviceConfig = {
       Type = "oneshot";
-      ExecStart = "${monitorInput}/bin/g95nc-input hdmi";
+      ExecStart = "${lib.getExe monitorInput} hdmi";
     };
   };
 
@@ -126,8 +126,8 @@ in
     {
       users = [ "stefan" ];
       commands = [
-        { command = "${dgpuEnable}/bin/dgpu-enable"; options = [ "NOPASSWD" ]; }
-        { command = "${dgpuDisable}/bin/dgpu-disable"; options = [ "NOPASSWD" ]; }
+        { command = lib.getExe dgpuEnable; options = [ "NOPASSWD" ]; }
+        { command = lib.getExe dgpuDisable; options = [ "NOPASSWD" ]; }
       ];
     }
   ];

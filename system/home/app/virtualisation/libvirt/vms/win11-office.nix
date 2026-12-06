@@ -1,6 +1,4 @@
-# inputs is unused but kept for signature consistency with the other VMs.
-
-{ inputs, pkgs }:
+{ pkgs }:
 
 {
   name = "win11-office";

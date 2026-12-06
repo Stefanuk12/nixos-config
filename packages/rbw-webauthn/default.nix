@@ -1,4 +1,4 @@
-{ rustPlatform, pkg-config, openssl, systemd, libusb1, hidapi }:
+{ lib, rustPlatform, pkg-config, installShellFiles, bash, openssl, systemd, libusb1, hidapi }:
 
 let
   # fetchGit at eval time lets cargoLock read Cargo.lock from the tree: a PR bump is just `rev`.
@@ -18,8 +18,24 @@ rustPlatform.buildRustPackage {
   buildFeatures = [ "webauthn" ];
 
   # bindgenHook: fido-hid-rs needs libclang.
-  nativeBuildInputs = [ pkg-config rustPlatform.bindgenHook ];
-  buildInputs = [ openssl systemd libusb1 hidapi ];
+  nativeBuildInputs = [ pkg-config installShellFiles rustPlatform.bindgenHook ];
+  buildInputs = [ bash openssl systemd libusb1 hidapi ];
 
   doCheck = false;
+
+  postInstall = ''
+    install -Dm755 -t $out/bin bin/git-credential-rbw
+    installShellCompletion --cmd rbw \
+      --bash <($out/bin/rbw gen-completions bash) \
+      --fish <($out/bin/rbw gen-completions fish) \
+      --nushell <($out/bin/rbw gen-completions nushell) \
+      --zsh <($out/bin/rbw gen-completions zsh)
+  '';
+
+  meta = {
+    description = "Unofficial Bitwarden CLI, with WebAuthn 2FA from PR #334";
+    homepage = "https://github.com/doy/rbw/pull/334";
+    license = lib.licenses.mit;
+    mainProgram = "rbw";
+  };
 }

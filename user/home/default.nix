@@ -1,9 +1,4 @@
-{
-  inputs,
-  config,
-  nixpkgs,
-  ...
-}:
+{ inputs, ... }:
 
 {
   imports = [

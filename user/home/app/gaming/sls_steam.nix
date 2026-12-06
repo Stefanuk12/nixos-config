@@ -68,19 +68,18 @@ let
         -- ./${g.exe} "$@"
     '';
 
-  python = pkgs.python3.withPackages (ps: [ ps.vdf ]);
-
-  gamesJson = pkgs.writeText "sls-games.json" (
-    builtins.toJSON (
-      lib.mapAttrsToList (_: g: {
-        inherit (g) appId dir;
-        launchOptions = lib.concatStringsSep " " (envOf g) + " %command%";
-      }) games
-    )
+  gamesJson = (pkgs.formats.json { }).generate "sls-games.json" (
+    lib.mapAttrsToList (_: g: {
+      inherit (g) appId dir;
+      launchOptions = lib.concatStringsSep " " (envOf g) + " %command%";
+    }) games
   );
 
   # Grid art is copied from Steam's cache, populated once AdditionalApps lists the app.
-  shortcutsPy = pkgs.writeText "sls-shortcuts.py" ''
+  sls-shortcuts = pkgs.writers.writePython3Bin "sls-shortcuts" {
+    libraries = [ pkgs.python3Packages.vdf ];
+    flakeIgnore = [ "E401" "E501" ];
+  } ''
     import glob, json, os, shutil, subprocess, sys, time
     import vdf
 
@@ -171,7 +170,7 @@ let
 
 
     def main():
-        games = json.loads(open(sys.argv[1]).read())
+        games = json.loads(open("${gamesJson}").read())
         wanted = sync(games)
         if not wanted:
             print("Shortcuts already current.")
@@ -190,10 +189,6 @@ let
 
     if __name__ == "__main__":
         main()
-  '';
-
-  sls-shortcuts = pkgs.writeShellScriptBin "sls-shortcuts" ''
-    exec ${python}/bin/python3 ${shortcutsPy} ${gamesJson} "$@"
   '';
 
   # Not upstream's HM module: it's out of sync with the binary (missing keys, offers dropped ones).
@@ -250,7 +245,7 @@ in
     Unit.Description = "Apply launch options and artwork to the SLSsteam games' Steam shortcuts";
     Service = {
       Type = "simple";
-      ExecStart = "${sls-shortcuts}/bin/sls-shortcuts --wait";
+      ExecStart = "${lib.getExe sls-shortcuts} --wait";
     };
     Install.WantedBy = [ "default.target" ];
   };

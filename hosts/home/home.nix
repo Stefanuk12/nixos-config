@@ -1,6 +1,4 @@
 {
-  lib,
-  config,
   pkgs,
   hostName,
   username,

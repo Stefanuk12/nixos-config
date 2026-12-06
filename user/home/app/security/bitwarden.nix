@@ -50,11 +50,11 @@ in
   home.activation.rbw-config = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     if [ -r /run/secrets/bw/email ]; then
       email=$(cat /run/secrets/bw/email)
-      run ${pkgs.rbw}/bin/rbw config set email "$email"
+      run ${lib.getExe pkgs.rbw} config set email "$email"
     else
       echo "rbw-config: /run/secrets/bw/email not readable, skipping email" >&2
     fi
-    run ${pkgs.rbw}/bin/rbw config set base_url https://vault.bitwarden.com
-    run ${pkgs.rbw}/bin/rbw config set pinentry ${pinentrySmart}/bin/pinentry-smart
+    run ${lib.getExe pkgs.rbw} config set base_url https://vault.bitwarden.com
+    run ${lib.getExe pkgs.rbw} config set pinentry ${pinentrySmart}/bin/pinentry-smart
   '';
 }

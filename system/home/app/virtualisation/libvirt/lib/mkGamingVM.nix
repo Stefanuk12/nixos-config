@@ -58,7 +58,7 @@ in
 
   hardening = {
     enable = hardened;
-    emulator = "${config.barelyMetal.qemuPackage}/bin/qemu-system-x86_64";
+    emulator = pkgs.lib.getExe' config.barelyMetal.qemuPackage "qemu-system-x86_64";
     smbios = config.barelyMetal.smbiosBinPath;
     acpiTable = "${config.barelyMetal.acpiTablesPackage}/spoofed_devices.aml";
   };

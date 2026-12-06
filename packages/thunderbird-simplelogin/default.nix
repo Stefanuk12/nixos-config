@@ -88,14 +88,14 @@ stdenvNoCC.mkDerivation {
       classify = runCommandLocal "thunderbird-simplelogin-classify-tests" {
         CLASSIFY_JS = ./src/lib/classify.js;
       } ''
-        ${nodejs}/bin/node ${./tests/classify.test.js}
+        ${lib.getExe nodejs} ${./tests/classify.test.js}
         touch $out
       '';
 
       messages = runCommandLocal "thunderbird-simplelogin-messages-tests" {
         SRC_DIR = ./src;
       } ''
-        ${nodejs}/bin/node ${./tests/messages.test.js}
+        ${lib.getExe nodejs} ${./tests/messages.test.js}
         touch $out
       '';
     };

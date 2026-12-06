@@ -5,6 +5,7 @@
 
 let
   smbios = import (inputs.private + "/system/home/app/virtualisation/libvirt/vms/osx-imessage.nix");
+  ocKvm = import ../lib/oc-kvm-fixes.nix;
 
   vm = (import ../lib/mkMacOSVM.nix { inherit pkgs osxKvm; }) {
     name = "osx-imessage";
@@ -22,7 +23,6 @@ let
 
     profile = osxKvm.profiles.imac191 // {
       inherit smbios;
-      # npci=0x3000 and the IOPCIIsHotplugPort patch below get past PCI enumeration on KVM.
       bootArgs = "keepsyms=1 agdpmod=pikera npci=0x3000";
     };
 
@@ -31,38 +31,15 @@ let
       { proto = "tcp"; from = 2222; guest = 22; host = "127.0.0.1"; }
     ];
 
-    # From osx-kvm-gpu; Sample.plist's defaults are for bare metal.
     plistOverrides = {
-      Booter.Quirks = {
-        EnableWriteUnprotector = false;
-        RebuildAppleMemoryMap = true;
-        SetupVirtualMap = false;
-        SyncRuntimePermissions = true;
-      };
+      Booter.Quirks = ocKvm.booterQuirks;
 
       Kernel = {
         Quirks = {
           ProvideCurrentCpuInfo = true;
           PowerTimeoutKernelPanic = true;
         };
-        Patch = [
-          {
-            Arch = "x86_64";
-            Base = "__ZN17IOPCIConfigurator18IOPCIIsHotplugPortEP16IOPCIConfigEntry";
-            Comment = "CaseySJ | IOPCIIsHotplugPort | Fix PCI bus enumeration on KVM | 13.0+";
-            Count = 1;
-            Enabled = true;
-            Find = { _type = "data"; value = "RYQAdUs="; };
-            Identifier = "com.apple.iokit.IOPCIFamily";
-            Limit = 0;
-            Mask = { _type = "data"; value = "//8A//8="; };
-            MaxKernel = "25.99.99";
-            MinKernel = "22.0.0";
-            Replace = { _type = "data"; value = "AAAA6wA="; };
-            ReplaceMask = { _type = "data"; value = "AAAA/wA="; };
-            Skip = 0;
-          }
-        ];
+        Patch = [ ocKvm.iopciHotplugPatch ];
       };
 
       # Sample.plist's ru-RU:252 is already in NVRAM, so it must be deleted for this to land.

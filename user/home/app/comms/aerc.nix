@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ lib, pkgs, ... }:
 
 let
   protonAddress = "stefanukpadd@protonmail.com";
@@ -29,8 +29,8 @@ in
         source = "imap+insecure://${bridgeUser}@127.0.0.1:1143";
         outgoing = "smtp+insecure://${bridgeUser}@127.0.0.1:1025";
 
-        source-cred-cmd = "${pkgs.rbw}/bin/rbw get 'Proton hydroxide bridge'";
-        outgoing-cred-cmd = "${pkgs.rbw}/bin/rbw get 'Proton hydroxide bridge'";
+        source-cred-cmd = "${lib.getExe pkgs.rbw} get 'Proton hydroxide bridge'";
+        outgoing-cred-cmd = "${lib.getExe pkgs.rbw} get 'Proton hydroxide bridge'";
 
         default = "INBOX";
         copy-to = "Sent";
@@ -52,7 +52,7 @@ in
     };
     Service = {
       # Default "Other" version trips Proton's 9001 CAPTCHA; bump from web's x-pm-appversion if rejected.
-      ExecStart = "${pkgs.hydroxide}/bin/hydroxide -app-version web-mail@5.0.125.8 serve";
+      ExecStart = "${lib.getExe pkgs.hydroxide} -app-version web-mail@5.0.125.8 serve";
       Restart = "on-failure";
       RestartSec = 10;
     };

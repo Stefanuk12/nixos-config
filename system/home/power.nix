@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ lib, pkgs, ... }:
 
 {
   # noctalia's battery and power-profile widgets read these.
@@ -14,7 +14,7 @@
     serviceConfig = {
       Type = "oneshot";
       RemainAfterExit = true;
-      ExecStart = "${pkgs.power-profiles-daemon}/bin/powerprofilesctl set performance";
+      ExecStart = "${lib.getExe' pkgs.power-profiles-daemon "powerprofilesctl"} set performance";
     };
   };
 }

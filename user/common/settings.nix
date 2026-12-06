@@ -1,7 +1,6 @@
 { lib, ... }:
 let
-  mkOption = lib.mkOption;
-  types = lib.types;
+  inherit (lib) mkOption types;
 in
 {
   options.userSettings = {

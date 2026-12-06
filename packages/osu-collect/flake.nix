@@ -17,14 +17,14 @@
         let
           pkgs = nixpkgs.legacyPackages.${system};
         in
-        pkgs.rustPlatform.buildRustPackage rec {
+        pkgs.rustPlatform.buildRustPackage (finalAttrs: {
           pname = "osu-collect";
           version = "0.2.2";
 
           src = pkgs.fetchFromGitHub {
             owner = "uwuclxdy";
             repo = "osu-collect";
-            rev = "v${version}";
+            tag = "v${finalAttrs.version}";
             hash = "sha256-n4qCuyoVV7jyZJaBcxfFbh5OKqfl/cHYPYV/Gba9Z3g=";
             fetchSubmodules = true;
           };
@@ -67,7 +67,7 @@
             platforms = pkgs.lib.platforms.linux;
             mainProgram = "osu-collect";
           };
-        };
+        });
     in
     {
       packages = forAllSystems (system: rec {

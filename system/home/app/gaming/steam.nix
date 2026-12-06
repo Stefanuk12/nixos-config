@@ -5,11 +5,6 @@ let
   sls = inputs.sls-steam.packages.${pkgs.stdenv.hostPlatform.system}.sls-steam;
 in
 {
-  environment.systemPackages = [
-    pkgs.mangohud
-    (gpuEnv.onDgpu pkgs pkgs.lutris)
-  ];
-
   powerManagement.cpuFreqGovernor = "performance"; # powersave drops frames mid-game
 
   programs.gamescope = {

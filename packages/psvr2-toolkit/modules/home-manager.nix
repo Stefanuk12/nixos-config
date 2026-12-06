@@ -267,7 +267,7 @@ in
         default = true;
         description = "Install the SteamVRLinuxFixes Vulkan layer (implicit; only acts inside vrcompositor).";
       };
-      package = mkPackage ../pkgs/steamvr-linux-fixes.nix "SteamVRLinuxFixes layer package.";
+      package = lib.mkPackageOption pkgs "steamvr-linux-fixes" { };
     };
 
     playAreaSetup = {

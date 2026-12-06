@@ -1,5 +1,4 @@
 {
-  config,
   pkgs,
   hostName,
   username,

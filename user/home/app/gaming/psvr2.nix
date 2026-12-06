@@ -42,7 +42,6 @@ in
   systemd.user.services.monado = {
     Unit.Description = "Monado OpenXR runtime for the PSVR2";
     Service = {
-      Type = "simple";
       ExecStart = "${monado}/bin/monado-service";
       # Exits if stdin isn't pollable.
       StandardInput = "null";

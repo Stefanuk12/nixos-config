@@ -1,10 +1,4 @@
-{
-  pkgs,
-  inputs,
-  config,
-  lib,
-  ...
-}:
+{ ... }:
 
 {
   # As a br0 port eno1 must be unmanaged, else NM pulls it out and the bridge loses uplink.

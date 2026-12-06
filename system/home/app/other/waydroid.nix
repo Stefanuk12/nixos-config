@@ -9,30 +9,19 @@ let
   waydroidDev = "sys-subsystem-net-devices-waydroid0.device";
 in
 {
-  # waydroid-net.sh defaults to legacy xtables, which this kernel lacks; the masquerade must skip pia-br.
-  nixpkgs.overlays = [
-    (final: prev: {
-      waydroid = prev.waydroid.overrideAttrs (old: {
-        postPatch = (old.postPatch or "") + ''
-          substituteInPlace data/scripts/waydroid-net.sh \
-            --replace-fail 'LXC_USE_NFT="false"' 'LXC_USE_NFT="true"' \
-            --replace-fail 'NFT="$(command -v nft)"' 'NFT="${prev.nftables}/bin/nft"' \
-            --replace-fail 'nft list ruleset' '${prev.nftables}/bin/nft list ruleset' \
-            --replace-fail '    nft "''${NFT_RULESET}"' '    ${prev.nftables}/bin/nft "''${NFT_RULESET}"' \
-            --replace-fail \
-              'add rule ip lxc postrouting ip saddr ''${LXC_NETWORK} ip daddr != ''${LXC_NETWORK} counter masquerade' \
-              'add rule ip lxc postrouting ip saddr ''${LXC_NETWORK} ip daddr != ''${LXC_NETWORK} oifname != "pia-br" counter masquerade'
-        '';
-      });
-    })
-  ];
+  virtualisation.waydroid = {
+    enable = true;
+    # The masquerade must skip pia-br.
+    package = pkgs.waydroid-nftables.overrideAttrs (old: {
+      postPatch = (old.postPatch or "") + ''
+        substituteInPlace data/scripts/waydroid-net.sh --replace-fail \
+          'add rule ip lxc postrouting ip saddr ''${LXC_NETWORK} ip daddr != ''${LXC_NETWORK} counter masquerade' \
+          'add rule ip lxc postrouting ip saddr ''${LXC_NETWORK} ip daddr != ''${LXC_NETWORK} oifname != "pia-br" counter masquerade'
+      '';
+    });
+  };
 
-  virtualisation.waydroid.enable = true;
-
-  environment.systemPackages = with pkgs; [
-    waydroid-helper
-    android-tools
-  ];
+  environment.systemPackages = [ pkgs.waydroid-helper ];
 
   # The "to <androidNet> lookup main" rule is load-bearing: without it the host's ${androidGw}
   # replies match the source-route and break dnsmasq/DHCP.

@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ lib, pkgs, ... }:
 
 let
   spotifyNotify = pkgs.writeShellApplication {
@@ -56,7 +56,7 @@ in
       After = [ "graphical-session.target" ];
     };
     Service = {
-      ExecStart = "${spotifyNotify}/bin/spotify-notify";
+      ExecStart = lib.getExe spotifyNotify;
       Restart = "always";
       RestartSec = 5;
     };

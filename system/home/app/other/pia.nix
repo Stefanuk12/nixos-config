@@ -1,4 +1,4 @@
-{ inputs, config, pkgs, ... }:
+{ inputs, config, lib, pkgs, ... }:
 
 {
   imports = [
@@ -8,7 +8,7 @@
   # VPN-Confinement's global IPv6 ULA on pia-br makes glibc/Chromium prefer v6 on this v6-less box
   # and black-hole connections.
   systemd.services.pia.serviceConfig.ExecStartPost =
-    "${pkgs.iproute2}/bin/ip -6 addr flush dev pia-br scope global";
+    "${lib.getExe' pkgs.iproute2 "ip"} -6 addr flush dev pia-br scope global";
 
   rbw-fetch.secrets.pia-creds.script = ''
     pia_user=$(rbw get --field username PrivateInternetAccess)

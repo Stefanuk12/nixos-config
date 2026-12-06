@@ -83,30 +83,13 @@
 
   outputs =
     {
-      self,
       nixpkgs,
       home-manager,
-      nix-colors,
-      nixvirt,
-      nix-minecraft,
-      barely-metal,
-      nixos-facter-modules,
-      ancs4linux,
       claude-desktop,
-      nix-reshade,
       ...
     }@inputs:
     let
-      inherit (self) outputs;
-      systems = [
-        "aarch64-linux"
-        "i686-linux"
-        "x86_64-linux"
-        "aarch64-darwin"
-        "x86_64-darwin"
-      ];
       lib = nixpkgs.lib;
-      forAllSystems = lib.genAttrs systems;
       homeOverlays = [
         inputs.noctalia.overlays.default
         inputs.helium.overlays.default
@@ -120,7 +103,7 @@
             flags = [ "--load-extension=${final.helium-autotranslate}" ];
           };
         })
-        # rbw with WebAuthn 2FA (aokellermann/rbw PR #334); drop once merged into nixpkgs.
+        # rbw with WebAuthn 2FA (doy/rbw PR #334); drop once merged into nixpkgs.
         (final: prev: {
           rbw = final.callPackage ./packages/rbw-webauthn { };
         })
@@ -245,7 +228,6 @@
             inherit inputs;
             hostName = "vps";
             username = "stefan";
-            system = "x86_64-linux";
           };
         };
       };

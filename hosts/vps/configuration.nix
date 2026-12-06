@@ -1,7 +1,5 @@
 {
   config,
-  lib,
-  pkgs,
   hostName,
   ...
 }:
@@ -20,7 +18,6 @@ in
   ];
 
   boot.loader.systemd-boot.enable = true;
-  systemd.targets.multi-user.enable = true;
   boot.loader.efi = {
     canTouchEfiVariables = true;
     efiSysMountPoint = "/boot";
@@ -35,10 +32,6 @@ in
 
   services.xserver.xkb.layout = kbLayout;
   console.keyMap = kbLayout;
-
-  services.pulseaudio.enable = false;
-
-  services.getty.autologinUser = null;
 
   security.sudo.enable = true;
   security.pam.sshAgentAuth.enable = true;

@@ -1,4 +1,4 @@
-{ config, pkgs, ... }:
+{ lib, pkgs, ... }:
 
 {
   imports = [ ./mt7927-bt.nix ];
@@ -56,7 +56,7 @@
     wantedBy = [ "multi-user.target" ];
     serviceConfig = {
       Type = "oneshot";
-      ExecStart = "${pkgs.util-linux}/bin/rfkill unblock bluetooth";
+      ExecStart = "${lib.getExe' pkgs.util-linux "rfkill"} unblock bluetooth";
     };
   };
 
@@ -66,7 +66,7 @@
     wants = [ "bluetooth.service" ];
     serviceConfig = {
       Type = "simple";
-      ExecStart = "${pkgs.bluez-tools}/bin/bt-agent -c NoInputNoOutput";
+      ExecStart = "${lib.getExe' pkgs.bluez-tools "bt-agent"} -c NoInputNoOutput";
       Restart = "on-failure";
     };
     wantedBy = [ "multi-user.target" ];

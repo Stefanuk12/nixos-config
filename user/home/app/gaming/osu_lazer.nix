@@ -1,9 +1,9 @@
-{ config, inputs, pkgs, ... }:
+{ config, inputs, lib, pkgs, ... }:
 
 let
   gpuEnv = import ../../../../hosts/home/gpu-env.nix;
 
-  noctalia = "${config.programs.noctalia.package}/bin/noctalia";
+  noctalia = lib.getExe config.programs.noctalia.package;
 
   # Notifications trigger compositor repaint stalls mid-gameplay; they queue and pop on leaving.
   osuDndSuppress = pkgs.writeShellApplication {
@@ -14,8 +14,6 @@ let
       jq
     ];
     text = ''
-      set -uo pipefail
-
       socket="$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket2.sock"
 
       paused=""
@@ -68,7 +66,7 @@ in
       After = [ "graphical-session.target" ];
     };
     Service = {
-      ExecStart = "${osuDndSuppress}/bin/osu-noctalia-dnd";
+      ExecStart = lib.getExe osuDndSuppress;
       Restart = "on-failure";
       RestartSec = 5;
     };

@@ -44,7 +44,6 @@
           nativeBuildInputs = with pkgs; [
             gobject-introspection
             wrapGAppsNoGuiHook
-            python.pkgs.pythonRelaxDepsHook
           ];
 
           pythonRelaxDeps = [ "typer" ];
@@ -85,7 +84,7 @@
       formatter = forAllSystems (system: nixpkgs.legacyPackages.${system}.nixfmt-rfc-style);
 
       overlays.default = final: _prev: {
-        ancs4linux = self.packages.${final.system}.ancs4linux;
+        ancs4linux = self.packages.${final.stdenv.hostPlatform.system}.ancs4linux;
       };
 
       devShells = forAllSystems (
@@ -381,7 +380,7 @@
                   type = "oneshot";
                   extraServiceConfig = {
                     RemainAfterExit = true;
-                    ExecStartPre = "${pkgs.coreutils}/bin/sleep ${toString cfg.setupDelay}";
+                    ExecStartPre = "${lib.getExe' pkgs.coreutils "sleep"} ${toString cfg.setupDelay}";
                     TimeoutStartSec = 30;
                   };
                 };

@@ -27,11 +27,10 @@ in
 
   # Every interface is an externally-managed bridge, so without a check URI NetworkManager
   # reports "limited" connectivity and Spotify and friends go offline.
-  environment.etc."NetworkManager/conf.d/connectivity.conf".text = ''
-    [connectivity]
-    uri=http://nmcheck.gnome.org/check_network_status.txt
-    interval=300
-  '';
+  networking.networkmanager.settings.connectivity = {
+    uri = "http://nmcheck.gnome.org/check_network_status.txt";
+    interval = 300;
+  };
 
   time.timeZone = lib.mkDefault timeZone;
 

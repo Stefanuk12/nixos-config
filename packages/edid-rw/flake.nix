@@ -12,12 +12,12 @@
     {
       packages.${system}.default = pkgs.stdenv.mkDerivation {
         pname = "edid-rw";
-        version = "unstable";
+        version = "0-unstable-2025-08-15";
 
         src = pkgs.fetchFromGitHub {
           owner = "bulletmark";
           repo = "edid-rw";
-          rev = "master";
+          rev = "b810ac98346f1cd94d15cb98dbe18f19cec648e9";
           hash = "sha256-b+GIzLb3TP0EMZ7aUtDHQkLrOf4hTfJPZw4M6UA35PM=";
         };
 
@@ -35,7 +35,7 @@
 
         postPatch = ''
           substituteInPlace edid-rw \
-            --replace "from smbus import SMBus" "from smbus2 import SMBus"
+            --replace-fail "from smbus import SMBus" "from smbus2 import SMBus"
         '';
       };
 

@@ -1,4 +1,4 @@
-{ config, lib, pkgs, ... }:
+{ pkgs, ... }:
 
 let
   firmware = pkgs.runCommand "mt7927-mt6639-bt-firmware" { } ''

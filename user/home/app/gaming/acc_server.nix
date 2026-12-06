@@ -1,10 +1,10 @@
-{ config, pkgs, ... }:
+{ config, lib, pkgs, ... }:
 
 let
   wine = pkgs.wineWow64Packages.stable;
   serverDir = "${config.home.homeDirectory}/.local/share/Steam/steamapps/common/Assetto Corsa Competizione Dedicated Server/server";
 
-  toJSON = name: value: pkgs.writeText name (builtins.toJSON value);
+  toJSON = (pkgs.formats.json { }).generate;
 
   cfg = {
     "configuration.json" = toJSON "configuration.json" {
@@ -81,7 +81,7 @@ in
   systemd.user.services.acc-server = {
     Unit.Description = "Assetto Corsa Competizione dedicated server";
     Service = {
-      ExecStart = "${accServer}/bin/acc-server";
+      ExecStart = lib.getExe accServer;
       Restart = "on-failure";
     };
   };

@@ -132,7 +132,7 @@ let
 
       codium=$(launch codium)
       split "$codium" l
-      helium=$(launch ${heliumDeferred}/bin/helium-deferred)
+      helium=$(launch ${lib.getExe heliumDeferred})
       split "$helium" l
       spotify=$(launch spotify)
       split "$spotify" d
@@ -148,7 +148,7 @@ let
   bind = keys: description: dispatcher: opts: {
     _args = [ keys dispatcher ({ inherit description; } // opts) ];
   };
-  noctalia = "${config.programs.noctalia.package}/bin/noctalia";
+  noctalia = lib.getExe config.programs.noctalia.package;
 
   portalPipewireDropin = ''
     [Unit]
@@ -347,7 +347,7 @@ in
 
       bind = [
         # Esc closes only this window; "esc" is rejected as invalid.
-        (bind "SUPER + slash" "Show this keybind list" (exec "${terminal} --title=Keybinds --window-padding-x=18 --window-padding-y=14 --window-decoration=none --keybind=escape=close_surface -e ${keybindsHint}/bin/keybinds-hint") { })
+        (bind "SUPER + slash" "Show this keybind list" (exec "${terminal} --title=Keybinds --window-padding-x=18 --window-padding-y=14 --window-decoration=none --keybind=escape=close_surface -e ${lib.getExe keybindsHint}") { })
 
         (bind "SUPER + Q" "Close window" (dsp "hl.dsp.window.close()") { })
         (bind "ALT + F4" "Close window" (dsp "hl.dsp.window.close()") { })
@@ -402,11 +402,11 @@ in
         (bind "SUPER + SHIFT + Down" "Grow window down" (resize 0 30) { repeating = true; })
 
         # Bare -> Spotify's own MPRIS volume/transport, SUPER -> the system sink via noctalia.
-        (bind "XF86AudioPlay" "Spotify play / pause" (exec "${spotifyOsd}/bin/spotify-osd playpause") { locked = true; })
-        (bind "XF86AudioPause" "Spotify play / pause" (exec "${spotifyOsd}/bin/spotify-osd playpause") { locked = true; })
+        (bind "XF86AudioPlay" "Spotify play / pause" (exec "${lib.getExe spotifyOsd} playpause") { locked = true; })
+        (bind "XF86AudioPause" "Spotify play / pause" (exec "${lib.getExe spotifyOsd} playpause") { locked = true; })
         (bind "XF86AudioNext" "Spotify next track" (exec "playerctl -p spotify,%any next") { locked = true; })
         (bind "XF86AudioPrev" "Spotify previous track" (exec "playerctl -p spotify,%any previous") { locked = true; })
-        (bind "XF86AudioMute" "Mute Spotify only" (exec "${spotifyOsd}/bin/spotify-osd mute") { locked = true; })
+        (bind "XF86AudioMute" "Mute Spotify only" (exec "${lib.getExe spotifyOsd} mute") { locked = true; })
         (bind "SUPER + XF86AudioPlay" "Play / pause any player" (exec "playerctl play-pause") { locked = true; })
         (bind "SUPER + XF86AudioPause" "Play / pause any player" (exec "playerctl play-pause") { locked = true; })
         (bind "SUPER + XF86AudioNext" "Next track any player" (exec "playerctl next") { locked = true; })
@@ -414,8 +414,8 @@ in
         (bind "SUPER + XF86AudioMute" "Mute system output" (exec "${noctalia} msg volume-mute") { locked = true; })
         (bind "XF86AudioMicMute" "Mute microphone" (exec "${noctalia} msg mic-mute") { locked = true; })
 
-        (bind "XF86AudioRaiseVolume" "Spotify volume up" (exec "${spotifyOsd}/bin/spotify-osd up") { locked = true; repeating = true; })
-        (bind "XF86AudioLowerVolume" "Spotify volume down" (exec "${spotifyOsd}/bin/spotify-osd down") { locked = true; repeating = true; })
+        (bind "XF86AudioRaiseVolume" "Spotify volume up" (exec "${lib.getExe spotifyOsd} up") { locked = true; repeating = true; })
+        (bind "XF86AudioLowerVolume" "Spotify volume down" (exec "${lib.getExe spotifyOsd} down") { locked = true; repeating = true; })
         (bind "SUPER + XF86AudioRaiseVolume" "System volume up" (exec "${noctalia} msg volume-up") { locked = true; repeating = true; })
         (bind "SUPER + XF86AudioLowerVolume" "System volume down" (exec "${noctalia} msg volume-down") { locked = true; repeating = true; })
         # noctalia's brightness-set is absolute and rejects negatives; its OSD still picks these up.
@@ -435,24 +435,20 @@ in
       ) [ "1" "2" "3" "4" "5" "6" "7" "8" "9" "0" ];
     };
 
+    # Discord reopens its screencast session every second or so; without a restore token each one
+    # is another share picker.
+    xdph.settings.screencopy.allow_token_by_default = true;
+
     extraConfig = ''
       hl.on("hyprland.start", function()
         hl.exec_cmd("kdeconnect-indicator")
-        hl.exec_cmd("${workspaceOneLayout}/bin/workspace-one-layout")
+        hl.exec_cmd("${lib.getExe workspaceOneLayout}")
         hl.exec_cmd("thunderbird", { workspace = "special silent" })
         hl.exec_cmd("systemctl --user start spotify-notify.service")
         hl.exec_cmd("systemctl --user start osu-noctalia-dnd.service")
       end)
     '';
   };
-
-  # Discord reopens its screencast session every second or so; without a restore token each one
-  # is another share picker.
-  xdg.configFile."hypr/xdph.conf".text = ''
-    screencopy {
-      allow_token_by_default = true
-    }
-  '';
 
   # The portals never reconnect after a PipeWire restart; the stream silently goes nowhere.
   xdg.configFile."systemd/user/xdg-desktop-portal.service.d/pipewire.conf".text = portalPipewireDropin;
