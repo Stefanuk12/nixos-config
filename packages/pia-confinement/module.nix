@@ -174,7 +174,7 @@ in
         wantedBy = [ "${ns}.service" ];
         after = [ "network-online.target" ];
         wants = [ "network-online.target" ];
-        path = with pkgs; [ bash curl jq gawk wireguard-tools iproute2 util-linux ];
+        path = with pkgs; [ bash curl jq gawk wireguard-tools iproute2 util-linux procps ];
         serviceConfig = {
           Type = "oneshot";
           RemainAfterExit = true;
@@ -230,11 +230,12 @@ in
             export AUTOCONNECT=true
           fi
 
+          # Only generate a config here; IPv6 isolation belongs to the VPN namespace.
           PIA_CONNECT=false \
           PIA_PF=false \
           PIA_DNS=true \
           VPN_PROTOCOL=wireguard \
-          DISABLE_IPV6=yes \
+          DISABLE_IPV6=no \
           MAX_LATENCY=${cfg.maxLatency} \
           PIA_CONF_PATH=${cfg.confPath} \
             ./run_setup.sh
