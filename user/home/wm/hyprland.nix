@@ -358,7 +358,7 @@ in
         (bind "SUPER + SHIFT + F11" "Fullscreen" (dsp "hl.dsp.window.fullscreen()") { })
 
         (bind "SUPER + T" "Terminal" (exec terminal) { })
-        (bind "SUPER + E" "File manager" (exec "dolphin") { })
+        (bind "SUPER + E" "File manager" (exec "luciole") { })
         (bind "SUPER + C" "Editor" (exec "codium") { })
         (bind "SUPER + B" "Browser" (exec "helium") { })
         (bind "SUPER + I" "Bitwarden picker" (exec "rofi-rbw") { })

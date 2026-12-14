@@ -9,7 +9,9 @@
     };
   };
 
-  # The CDI spec is empty at boot (dGPU on vfio-pci); after dgpu-enable restart
-  # nvidia-container-toolkit-cdi-generator.
+  # Discovery's failed NVIDIA module loads while VFIO owns the GPU trigger the
+  # upstream udev restart rule in a loop. Refresh CDI after dgpu-enable.
   hardware.nvidia-container-toolkit.enable = true;
+  systemd.services.nvidia-container-toolkit-cdi-generator.unitConfig.ConditionPathExistsGlob =
+    "/sys/bus/pci/drivers/nvidia/*:*";
 }

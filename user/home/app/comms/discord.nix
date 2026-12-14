@@ -36,6 +36,7 @@ in
     discordBranch = "stable";
     hardwareAcceleration = true;
     arRPC = true;
+    webRTCIPHandlingPolicy = "default_public_and_private_interfaces";
     enableTaskbarFlashing = false;
     customTitleBar = true;
     spellCheckLanguages = [

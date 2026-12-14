@@ -1,0 +1,175 @@
+diff --git a/bin/winapps b/bin/winapps
+index 0da208e..bb941d3 100755
+--- a/bin/winapps
++++ b/bin/winapps
+@@ -21,6 +21,7 @@ readonly EC_INVALID_SCALE=16
+ 
+ # PATHS
+ readonly APPDATA_PATH="${HOME}/.local/share/winapps"
++readonly SHARE_PATH="${HOME}/WinApps"
+ readonly SYS_APP_PATH="/usr/local/share/winapps"
+ readonly LASTRUN_PATH="${APPDATA_PATH}/lastrun"
+ readonly LOG_PATH="${APPDATA_PATH}/winapps.log"
+@@ -50,7 +51,6 @@ VM_NAME="RDPWindows" # FOR 'libvirt' ONLY
+ WAFLAVOR="docker"
+ RDP_FLAGS=""
+ FREERDP_COMMAND=""
+-REMOVABLE_MEDIA=""
+ RDP_SCALE=100
+ RDP_DEVICE_SCALE=100
+ # Scale for 'winapps windows'; 'inherit' uses RDP_SCALE.
+@@ -305,15 +305,27 @@ Please run:
+ function dprint() {
+     [ "$DEBUG" = "true" ] && echo "[$(date)-$RUNID] $1" >>"$LOG_PATH"
+ }
+-# Name: 'waFixRemovableMedia'
+-# Role: If REMOVABLE_MEDIA is empty, default to /run/media (udisks default) and show a warning.
+-function waFixRemovableMedia() {
+-    if [ -z "$REMOVABLE_MEDIA" ]; then
+-        REMOVABLE_MEDIA="/run/media"  # Default for udisks
+-        dprint "NOTICE: Using default REMOVABLE_MEDIA: $REMOVABLE_MEDIA"
+-        notify-send --expire-time=3000 --icon="drive-removable-media" \
+-            "WinApps Notice" "Using default removable media path: $REMOVABLE_MEDIA"
++function waSharedFilePath() {
++    local path share
++    # URLs and other non-file arguments go to the app untouched.
++    if [ ! -e "$1" ]; then
++        printf '%s\n' "$1"
++        return 0
+     fi
++    path=$(realpath -e -- "$1") || return 1
++    share=$(realpath -m -- "$SHARE_PATH")
++    case "$path" in
++        "$share"|"$share"/*)
++            path='\\tsclient\WinApps'"${path#"$share"}"
++            printf '%s\n' "${path//\//\\}"
++            ;;
++        *)
++            printf 'WinApps only shares %s; move the file there: %s\n' "$SHARE_PATH" "$1" >&2
++            notify-send --expire-time=8000 --icon="dialog-warning" "WinApps" \
++                "Only files in $SHARE_PATH can be opened. Move it there: $1"
++            return 1
++            ;;
++    esac
+ }
+ 
+ # Name: 'waHelp'
+@@ -416,8 +428,6 @@ function waLoadConfig() {
+ 
+     # Resolve RemoteApp and full-desktop scale settings.
+     waFixScale
+-    # Update when $REMOVABLE_MEDIA is null
+-    waFixRemovableMedia
+     # Update $AUTOPAUSE_TIME.
+     # RemoteApp RDP sessions take, at minimum, 20 seconds to be terminated by the Windows server.
+     # Hence, subtract 20 from the timeout specified by the user, as a 'built in' timeout of 20 seconds will occur.
+@@ -929,11 +939,7 @@ function waRunCommand() {
+             # Capture the process ID.
+             FREERDP_PID=$!
+         else
+-            # Convert path from UNIX to Windows style.
+-            FILE_PATH=$(echo "$2" | sed \
+-                -e 's|^'"${HOME}"'|\\\\tsclient\\home|' \
+-                -e 's|^'"${REMOVABLE_MEDIA}"'|\\\\tsclient\\media|' \
+-                -e 's|/|\\|g')
++            FILE_PATH=$(waSharedFilePath "$2") || return 1
+             dprint "UNIX_FILE_PATH: ${2}"
+             dprint "WINDOWS_FILE_PATH: ${FILE_PATH}"
+ 
+@@ -946,7 +952,6 @@ function waRunCommand() {
+                 /scale-desktop:"$RDP_SCALE" \
+                 /scale-device:"$RDP_DEVICE_SCALE" \
+                 +auto-reconnect \
+-                /drive:media,"$REMOVABLE_MEDIA" \
+                 /wm-class:"$FULL_NAME" \
+                 /app:program:"$WIN_EXECUTABLE",hidef:"$HIDEF",icon:"$ICON",name:"$FULL_NAME",cmd:\""$FILE_PATH"\" \
+                 /v:"$RDP_IP":"$RDP_PORT" &>/dev/null &
+@@ -1152,7 +1157,7 @@ else
+     waCheckPortOpen
+ fi
+ waTimeSync
+-waRunCommand "$@"
++waRunCommand "$@" || exit "$?"
+ 
+ if [[ "$AUTOPAUSE" == "on" ]]; then
+     waCheckIdle
+diff --git a/setup.sh b/setup.sh
+index 0374376..eeb52d3 100755
+--- a/setup.sh
++++ b/setup.sh
+@@ -49,25 +49,26 @@ readonly USER_APP_PATH_WIN='\\tsclient\home\.local\share\applications' # WINDOWS
+ # 'APPDATA'
+ readonly SYS_APPDATA_PATH="/usr/local/share/winapps"                  # UNIX path to 'application data' directory for a '--system' WinApps installation.
+ readonly USER_APPDATA_PATH="${HOME}/.local/share/winapps"             # UNIX path to 'application data' directory for a '--user' WinApps installation.
+-readonly USER_APPDATA_PATH_WIN='\\tsclient\home\.local\share\winapps' # WINDOWS path to 'application data' directory for a '--user' WinApps installation.
++readonly SETUP_PATH="${HOME}/WinApps/.winapps"
++readonly SETUP_PATH_WIN='\\tsclient\WinApps\.winapps'
+ # 'Installed Batch Script'
+-readonly BATCH_SCRIPT_PATH="${USER_APPDATA_PATH}/installed.bat"          # UNIX path to a batch script used to search Windows for applications.
+-readonly BATCH_SCRIPT_PATH_WIN="${USER_APPDATA_PATH_WIN}\\installed.bat" # WINDOWS path to a batch script used to search Windows for applications.
++readonly BATCH_SCRIPT_PATH="${SETUP_PATH}/installed.bat"          # UNIX path to a batch script used to search Windows for applications.
++readonly BATCH_SCRIPT_PATH_WIN="${SETUP_PATH_WIN}\\installed.bat" # WINDOWS path to a batch script used to search Windows for applications.
+ # 'Installed File'
+-readonly TMP_INST_FILE_PATH="${USER_APPDATA_PATH}/installed.tmp"          # UNIX path to a temporary file containing the names of detected officially supported applications.
+-readonly TMP_INST_FILE_PATH_WIN="${USER_APPDATA_PATH_WIN}\\installed.tmp" # WINDOWS path to a temporary file containing the names of detected officially supported applications.
+-readonly INST_FILE_PATH="${USER_APPDATA_PATH}/installed"                  # UNIX path to a file containing the names of detected officially supported applications.
+-readonly INST_FILE_PATH_WIN="${USER_APPDATA_PATH_WIN}\\installed"         # WINDOWS path to a file containing the names of detected officially supported applications.
++readonly TMP_INST_FILE_PATH="${SETUP_PATH}/installed.tmp"          # UNIX path to a temporary file containing the names of detected officially supported applications.
++readonly TMP_INST_FILE_PATH_WIN="${SETUP_PATH_WIN}\\installed.tmp" # WINDOWS path to a temporary file containing the names of detected officially supported applications.
++readonly INST_FILE_PATH="${SETUP_PATH}/installed"                  # UNIX path to a file containing the names of detected officially supported applications.
++readonly INST_FILE_PATH_WIN="${SETUP_PATH_WIN}\\installed"         # WINDOWS path to a file containing the names of detected officially supported applications.
+ # 'PowerShell Script'
+ readonly PS_SCRIPT_PATH="./install/ExtractPrograms.ps1"                          # UNIX path to a PowerShell script used to store the names, executable paths and icons (base64) of detected applications.
+-readonly PS_SCRIPT_HOME_PATH="${USER_APPDATA_PATH}/ExtractPrograms.ps1"          # UNIX path to a copy of the PowerShell script within the user's home directory to enable access by Windows.
+-readonly PS_SCRIPT_HOME_PATH_WIN="${USER_APPDATA_PATH_WIN}\\ExtractPrograms.ps1" # WINDOWS path to a copy of the PowerShell script within the user's home directory to enable access by Windows.
++readonly PS_SCRIPT_HOME_PATH="${SETUP_PATH}/ExtractPrograms.ps1"          # UNIX path to a copy of the PowerShell script within the user's home directory to enable access by Windows.
++readonly PS_SCRIPT_HOME_PATH_WIN="${SETUP_PATH_WIN}\\ExtractPrograms.ps1" # WINDOWS path to a copy of the PowerShell script within the user's home directory to enable access by Windows.
+ # 'Detected File'
+-readonly DETECTED_FILE_PATH="${USER_APPDATA_PATH}/detected"          # UNIX path to a file containing the output generated by the PowerShell script, formatted to define bash arrays.
+-readonly DETECTED_FILE_PATH_WIN="${USER_APPDATA_PATH_WIN}\\detected" # WINDOWS path to a file containing the output generated by the PowerShell script, formatted to define bash arrays.
++readonly DETECTED_FILE_PATH="${SETUP_PATH}/detected"          # UNIX path to a file containing the output generated by the PowerShell script, formatted to define bash arrays.
++readonly DETECTED_FILE_PATH_WIN="${SETUP_PATH_WIN}\\detected" # WINDOWS path to a file containing the output generated by the PowerShell script, formatted to define bash arrays.
+ # 'FreeRDP Connection Test File'
+-readonly TEST_PATH="${USER_APPDATA_PATH}/FreeRDP_Connection_Test"          # UNIX path to temporary file whose existence is used to confirm a successful RDP connection was established.
+-readonly TEST_PATH_WIN="${USER_APPDATA_PATH_WIN}\\FreeRDP_Connection_Test" # WINDOWS path to temporary file whose existence is used to confirm a successful RDP connection was established.
++readonly TEST_PATH="${SETUP_PATH}/FreeRDP_Connection_Test"          # UNIX path to temporary file whose existence is used to confirm a successful RDP connection was established.
++readonly TEST_PATH_WIN="${SETUP_PATH_WIN}\\FreeRDP_Connection_Test" # WINDOWS path to temporary file whose existence is used to confirm a successful RDP connection was established.
+ # 'WinApps Configuration File'
+ readonly CONFIG_PATH="${HOME}/.config/winapps/winapps.conf" # UNIX path to the WinApps configuration file.
+ # 'Inquirer Bash Script'
+@@ -1231,7 +1232,7 @@ function waCheckRDPAccess() {
+     FREERDP_LOG="${USER_APPDATA_PATH}/FreeRDP_Test_$(date +'%Y%m%d_%H%M_%N').log"
+ 
+     # Ensure the output directory exists.
+-    mkdir -p "$USER_APPDATA_PATH"
++    mkdir -p "$USER_APPDATA_PATH" "$SETUP_PATH"
+ 
+     # Remove existing 'FreeRDP Connection Test' file.
+     rm -f "$TEST_PATH"
+@@ -1250,7 +1251,7 @@ function waCheckRDPAccess() {
+         /scale-desktop:"$RDP_SCALE" \
+         /scale-device:"$RDP_DEVICE_SCALE" \
+         +auto-reconnect \
+-        +home-drive \
++        -home-drive \
+         /app:program:"C:\Windows\System32\cmd.exe",cmd:"/C type NUL > $TEST_PATH_WIN && tsdiscon" \
+         /v:"$RDP_IP":"$RDP_PORT" &>"$FREERDP_LOG" &
+ 
+@@ -1329,7 +1330,7 @@ function waFindInstalled() {
+     FREERDP_LOG="${USER_APPDATA_PATH}/FreeRDP_Scan_$(date +'%Y%m%d_%H%M_%N').log"
+ 
+     # Make the output directory if required.
+-    mkdir -p "$USER_APPDATA_PATH"
++    mkdir -p "$USER_APPDATA_PATH" "$SETUP_PATH"
+ 
+     # Remove temporary files from previous WinApps installations.
+     rm -f "$BATCH_SCRIPT_PATH" "$TMP_INST_FILE_PATH" "$INST_FILE_PATH" "$PS_SCRIPT_HOME_PATH" "$DETECTED_FILE_PATH"
+@@ -1384,7 +1385,7 @@ function waFindInstalled() {
+         /scale-desktop:"$RDP_SCALE" \
+         /scale-device:"$RDP_DEVICE_SCALE" \
+         +auto-reconnect \
+-        +home-drive \
++        -home-drive \
+         /app:program:"C:\Windows\System32\cmd.exe",cmd:"/C $BATCH_SCRIPT_PATH_WIN" \
+         /v:"$RDP_IP":"$RDP_PORT" &>"$FREERDP_LOG" &
+ 

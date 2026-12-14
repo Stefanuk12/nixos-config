@@ -7,10 +7,9 @@ in
 {
   powerManagement.cpuFreqGovernor = "performance"; # powersave drops frames mid-game
 
-  programs.gamescope = {
-    enable = true;
-    capSysNice = true;
-  };
+  # No capSysNice: Steam's bwrap sets no_new_privs, so the setcap wrapper dies with
+  # "failed to inherit capabilities" when used as a launch option.
+  programs.gamescope.enable = true;
 
   programs.gamemode = {
     enable = true;
@@ -26,6 +25,9 @@ in
       extraProfile = gpuEnv.preferDgpu;
       extraEnv.LD_AUDIT = "${sls}/library-inject.so:${sls}/SLSsteam.so";
     };
+
+    # gamescope's WSI layer must be inside the FHS env, or games under gamescope see no HDR surface.
+    extraPackages = [ pkgs.gamescope-wsi ];
 
     # Valve's Protons ship no winewayland, so PROTON_ENABLE_WAYLAND=1 is a no-op on them.
     extraCompatPackages = [ pkgs.proton-ge-bin ];

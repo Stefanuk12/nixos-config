@@ -13,6 +13,8 @@ let
   };
 in
 {
+  programs.tmux.enable = true;
+
   programs.zsh = {
     inherit shellAliases;
 

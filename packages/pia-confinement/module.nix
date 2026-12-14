@@ -29,6 +29,221 @@ let
 
   regionFile = "/var/lib/pia/region";
   runtimeDir = "/run/pia";
+  mkTunnel = { namespace, serviceName, stateName, confPath, settings, regionFile ? null, restartUnits ? [ ]
+             , inUseCheck ? null, startAfter ? [ ] }:
+    let
+      stateDir = "/var/lib/${stateName}";
+      runtimeDir = "/run/${stateName}";
+      # On disk so a reboot inside the token's lifetime doesn't log in again.
+      tokenFile = "${stateDir}/token";
+    in
+    {
+      systemd.services.${serviceName} = {
+        description = "Generate PIA WireGuard config";
+        before = [ "${namespace}.service" ];
+        wantedBy = [ "${namespace}.service" ];
+        after = [ "network-online.target" ] ++ startAfter;
+        wants = [ "network-online.target" ];
+        path = with pkgs; [ bash curl jq gawk wireguard-tools iproute2 util-linux procps ];
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          StateDirectory = stateName;
+          StateDirectoryMode = "0750";
+          RuntimeDirectory = stateName;
+          RuntimeDirectoryPreserve = true;
+          WorkingDirectory = stateDir;
+          TimeoutStartSec = "5min";
+          Restart = "on-failure";
+          # Back off so a PIA API outage doesn't turn into a login flood and an account throttle.
+          RestartSec = "30s";
+          RestartSteps = 6;
+          RestartMaxDelaySec = "30min";
+          LoadCredential = [ "pia_creds:${cfg.credentialsFile}" ];
+          # The namespace Requires= this unit, so a failed attempt fails its start job too. That
+          # leaves it inactive, not failed, and nothing else would start it once a retry
+          # succeeds. Only after a failure: a plain restart must
+          # not bring back a namespace that was stopped on purpose. Confined units a region switch
+          # took down record themselves in pending-units.
+          ExecStopPost = toString (pkgs.writeShellScript "${serviceName}-stop-post" ''
+            if [ "$SERVICE_RESULT" != success ]; then touch ${runtimeDir}/recovering; fi
+          '');
+          ExecStartPost = toString (pkgs.writeShellScript "${serviceName}-post" ''
+            if [ -e ${runtimeDir}/recovering ]; then
+              rm -f ${runtimeDir}/recovering
+              if ! ${pkgs.systemd}/bin/systemctl --quiet is-active ${namespace}.service; then
+                ${pkgs.systemd}/bin/systemctl --no-block start ${namespace}.service
+              fi
+            fi
+            if [ -s ${runtimeDir}/pending-units ]; then
+              ${pkgs.systemd}/bin/systemctl --no-block start $(cat ${runtimeDir}/pending-units) || true
+              rm -f ${runtimeDir}/pending-units
+            fi
+          '');
+        };
+        unitConfig = {
+          StartLimitIntervalSec = "10min";
+          StartLimitBurst = 20;
+        };
+        script = ''
+          set -euo pipefail
+
+          # get_region.sh fetches the server list once, without retrying.
+          curl -sfL --max-time 5 --retry 60 --retry-delay 5 \
+            --retry-connrefused --retry-all-errors \
+            https://www.privateinternetaccess.com/ >/dev/null
+
+          # Each tunnel needs its own token: PIA keeps one WireGuard peer per token per server.
+          # Tokens last 24h; reusing one under 20h old keeps restarts and rebuilds from
+          # logging in again, which gets the account throttled.
+          if ! { [ -s ${tokenFile} ] && [ -n "$(find ${tokenFile} -mmin -1200)" ]; }; then
+            user=$(sed -n '1p' "$CREDENTIALS_DIRECTORY/pia_creds")
+            pass=$(sed -n '2p' "$CREDENTIALS_DIRECTORY/pia_creds")
+            if [ -z "$user" ] || [ -z "$pass" ]; then
+              echo "ERROR: credentialsFile must have username on line 1, password on line 2" >&2
+              exit 1
+            fi
+
+            # A curl config on stdin keeps the credentials out of argv.
+            quote() { printf '%s' "$1" | sed 's/[\\"]/\\&/g'; }
+            response=$(printf 'form-string = "username=%s"\nform-string = "password=%s"\n' \
+                "$(quote "$user")" "$(quote "$pass")" \
+              | curl -s --max-time 30 -K - https://www.privateinternetaccess.com/api/client/v2/token)
+            token=$(jq -r '.token // empty' <<<"$response" 2>/dev/null || true)
+            if [ -z "$token" ]; then
+              echo "ERROR: PIA login failed: $(head -c 120 <<<"$response" | tr -s '\n\r\t ' ' ')" >&2
+              exit 1
+            fi
+            (umask 077; printf '%s\n' "$token" > ${tokenFile}.new)
+            mv ${tokenFile}.new ${tokenFile}
+            echo "Logged in to PIA; new token cached."
+          fi
+          PIA_TOKEN=$(cat ${tokenFile})
+          export PIA_TOKEN
+
+          # manual-connections uses relative paths and a hardcoded /opt/piavpn-manual state dir.
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          cp -rT ${piaSrc} "$work"
+          chmod -R u+w "$work"
+          mkdir -p "$work/state"
+          grep -rIlZ --include='*.sh' /opt/piavpn-manual "$work" \
+            | xargs -0 -r sed -i "s|/opt/piavpn-manual|$work/state|g"
+          sed -i "s|^export wireguard_json\$|&\nprintf '%s' \"\$wireguard_json\" > $work/state/addkey.json|" \
+            "$work/connect_to_wireguard_with_token.sh"
+          grep -q addkey.json "$work/connect_to_wireguard_with_token.sh"
+          cd "$work"
+
+          region=${lib.escapeShellArg (if settings.region == null then "" else settings.region)}
+          ${lib.optionalString (regionFile != null) ''
+            # Read at runtime so pia-region can change it. Empty means lowest-latency auto-select.
+            if [ -s ${regionFile} ]; then
+              region=$(cat ${regionFile})
+            fi
+          ''}
+
+          # get_region.sh, unlike run_setup.sh, reuses PIA_TOKEN instead of logging in again.
+          # Empty PREFERRED_REGION means lowest-latency auto-select. Only generate a config here;
+          # IPv6 isolation belongs to the VPN namespace.
+          PREFERRED_REGION="$region" \
+          PIA_CONNECT=false \
+          PIA_PF=false \
+          PIA_DNS=true \
+          VPN_PROTOCOL=wireguard \
+          MAX_LATENCY=${settings.maxLatency} \
+          PIA_CONF_PATH="$work/pia.conf" \
+            ./get_region.sh 2>&1 | sed -E 's/[0-9a-f]{64,}/<token redacted>/g'
+
+          # get_region.sh exits 0 even when adding the key fails, which would leave the
+          # previous config in place. Drop the cached token only when the server rejected it; a
+          # busy server or a network problem leaves it good, and dropping it means a new login.
+          if [ ! -s "$work/pia.conf" ]; then
+            status=$(jq -r '.status // empty' "$work/state/addkey.json" 2>/dev/null || true)
+            message=$(jq -r '.message // empty' "$work/state/addkey.json" 2>/dev/null || true)
+            if [ -n "$status" ] && [ "$status" != OK ] && grep -qiE 'login|token|auth' <<<"$message"; then
+              rm -f ${tokenFile}
+              echo "ERROR: PIA rejected the token ($message); the next attempt logs in again" >&2
+            else
+              echo "ERROR: no WireGuard config was generated''${status:+ ($status: $message)}" >&2
+            fi
+            exit 1
+          fi
+          install -D -m 600 "$work/pia.conf" ${confPath}
+
+          # World-readable so `pia-region` can report state without root.
+          printf '%s\n' "''${region:-auto}" > ${runtimeDir}/region
+          sed -n 's/^Endpoint *= *\([^:]*\).*/\1/p' ${confPath} > ${runtimeDir}/endpoint
+        '';
+      };
+
+      systemd.timers.${serviceName} = lib.mkIf (settings.refreshTimer != null) {
+        description = "Refresh PIA WireGuard config";
+        wantedBy = [ "timers.target" ];
+        # Not Persistent: a catch-up run at boot would race the boot-time login.
+        timerConfig = {
+          OnCalendar = settings.refreshTimer;
+          RandomizedDelaySec = "1h";
+          # Starting the already-active RemainAfterExit generator would be a no-op.
+          Unit = "pia-refresh-${namespace}.service";
+        };
+      };
+
+      systemd.services."pia-refresh-${namespace}" = lib.mkIf (settings.refreshTimer != null) {
+        description = "Refresh the ${namespace} PIA tunnel";
+        serviceConfig.Type = "oneshot";
+        # Restarting the generator only try-restarts the namespace, which leaves a failed one
+        # down; the start afterwards covers that without a second restart.
+        path = [ pkgs.systemd pkgs.coreutils pkgs.gnugrep ];
+        script = ''
+          set -eu
+          if [ "$(systemctl show -P ActiveState ${serviceName}.service)" = activating ]; then
+            echo "${serviceName} is still starting; skipping this refresh"
+            exit 0
+          fi
+          # Stopped on purpose stays stopped; a failed one is refreshed, which is how it recovers.
+          if [ "$(systemctl is-active ${namespace}.service || true)" = inactive ]; then
+            echo "${namespace} is stopped; skipping this refresh"
+            exit 0
+          fi
+          # A tunnel in use is alive and doesn't need refreshing; restarting it would cut off
+          # whatever is using it.
+          for unit in ${lib.escapeShellArgs restartUnits}; do
+            if systemctl is-active --quiet "$unit"; then
+              echo "$unit is using ${namespace}; skipping this refresh"
+              exit 0
+            fi
+          done
+          ${lib.optionalString (inUseCheck != null) ''
+            if ${inUseCheck}; then
+              echo "${namespace} is in use; skipping this refresh"
+              exit 0
+            fi
+          ''}
+          # Starting the namespace after a failed restart would pull the generator in again at
+          # once, skipping its back-off; its own retry starts the namespace when it succeeds.
+          systemctl restart ${serviceName}.service
+          systemctl start ${namespace}.service
+        '';
+      };
+
+      # Fail-closed: namespace won't come up if conf gen fails.
+      systemd.services.${namespace} = {
+        requires = [ "${serviceName}.service" ];
+        after = [ "${serviceName}.service" ];
+        # A clean stop means it was wanted down; a recovering generator must not restart it.
+        # A list, so it merges with VPN-Confinement's own ExecStopPost.
+        serviceConfig.ExecStopPost = [
+          (toString (pkgs.writeShellScript "${namespace}-stop-post" ''
+            if [ "$SERVICE_RESULT" = success ]; then rm -f ${runtimeDir}/recovering; fi
+          ''))
+        ];
+      };
+
+      vpnNamespaces.${namespace} = {
+        enable = true;
+        wireguardConfigFile = confPath;
+      };
+    };
 
   confinedUnits =
     lib.optional cfg.confinedApps.qbittorrent.enable "qbittorrent.service"
@@ -77,9 +292,9 @@ in
           Line 1: PIA username (e.g. p1234567)
           Line 2: PIA password
 
-        Read at service-start time via systemd LoadCredential. The path can
-        be created at runtime by another systemd unit (use Requires=/After= on
-        pia-wg-gen.service); it does not need to exist at evaluation time.
+        Read by every pia-wg-gen unit via systemd LoadCredential. The path can be
+        created at runtime by another systemd unit (use Requires=/After= on the
+        pia-wg-gen units); it does not need to exist at evaluation time.
       '';
     };
 
@@ -94,6 +309,42 @@ in
       default = "weekly";
       example = "monthly";
       description = "systemd OnCalendar value for the refresh timer. Set null to disable.";
+    };
+
+    tunnels = lib.mkOption {
+      type = lib.types.attrsOf (lib.types.submodule {
+        options = {
+          region = lib.mkOption {
+            type = lib.types.nullOr lib.types.str;
+            default = null;
+            example = "uk";
+            description = "PIA region code, or null to select the lowest-latency region below maxLatency.";
+          };
+
+          maxLatency = lib.mkOption {
+            type = lib.types.str;
+            default = "0.05";
+            example = "0.2";
+            description = "Maximum latency in seconds when region is null.";
+          };
+
+          refreshTimer = lib.mkOption {
+            type = lib.types.nullOr lib.types.str;
+            default = "weekly";
+            example = "monthly";
+            description = "systemd OnCalendar value for the refresh timer. Set null to disable.";
+          };
+
+          inUseCheck = lib.mkOption {
+            type = lib.types.nullOr lib.types.str;
+            default = null;
+            example = "virsh domstate my-vm | grep -qx running";
+            description = "Shell command that succeeds while something uses the tunnel; the refresh is skipped then.";
+          };
+        };
+      });
+      default = { };
+      description = "Independent PIA tunnels keyed by namespace name (1–7 letters, digits, underscores or hyphens, starting with a letter or digit).";
     };
 
     confinedApps.qbittorrent = {
@@ -168,106 +419,42 @@ in
 
   config = lib.mkIf cfg.enable (lib.mkMerge [
     {
-      systemd.services.pia-wg-gen = {
-        description = "Generate PIA WireGuard config";
-        before = [ "${ns}.service" ];
-        wantedBy = [ "${ns}.service" ];
-        after = [ "network-online.target" ];
-        wants = [ "network-online.target" ];
-        path = with pkgs; [ bash curl jq gawk wireguard-tools iproute2 util-linux procps ];
-        serviceConfig = {
-          Type = "oneshot";
-          RemainAfterExit = true;
-          StateDirectory = "pia";
-          StateDirectoryMode = "0750";
-          RuntimeDirectory = "pia";
-          RuntimeDirectoryPreserve = true;
-          WorkingDirectory = "/var/lib/pia";
-          TimeoutStartSec = "5min";
-          Restart = "on-failure";
-          RestartSec = "30s";
-          LoadCredential = [ "pia_creds:${cfg.credentialsFile}" ];
-        };
-        unitConfig = {
-          StartLimitIntervalSec = "10min";
-          StartLimitBurst = 20;
-        };
-        script = ''
-          set -euo pipefail
+      assertions = lib.mapAttrsToList (name: _: {
+        assertion =
+          builtins.match "[a-zA-Z0-9][a-zA-Z0-9_-]{0,6}" name != null
+          && name != ns;
+        message = "PIA tunnel '${name}' must have a valid 1–7 character namespace name that differs from the primary namespace '${ns}'.";
+      }) cfg.tunnels;
 
-          curl -sfL --max-time 5 --retry 60 --retry-delay 5 \
-            --retry-connrefused --retry-all-errors \
-            https://www.privateinternetaccess.com/ >/dev/null
-
-          PIA_USER=$(sed -n '1p' "$CREDENTIALS_DIRECTORY/pia_creds")
-          PIA_PASS=$(sed -n '2p' "$CREDENTIALS_DIRECTORY/pia_creds")
-          if [ -z "$PIA_USER" ] || [ -z "$PIA_PASS" ]; then
-            echo "ERROR: credentialsFile must have username on line 1, password on line 2" >&2
-            exit 1
-          fi
-          export PIA_USER PIA_PASS
-
-          # manual-connections uses relative paths and a hardcoded /opt/piavpn-manual state dir.
-          work=$(mktemp -d)
-          trap 'rm -rf "$work"' EXIT
-          cp -rT ${piaSrc} "$work"
-          chmod -R u+w "$work"
-          mkdir -p "$work/state"
-          grep -rIlZ --include='*.sh' /opt/piavpn-manual "$work" \
-            | xargs -0 -r sed -i "s|/opt/piavpn-manual|$work/state|g"
-          cd "$work"
-
-          # Read at runtime so pia-region can change it. Empty means lowest-latency auto-select.
-          region=${lib.escapeShellArg (if cfg.region == null then "" else cfg.region)}
-          if [ -s ${regionFile} ]; then
-            region=$(cat ${regionFile})
-          fi
-
-          # run_setup.sh prompts unless one of these two combinations is set.
-          if [ -n "$region" ]; then
-            export AUTOCONNECT=false PREFERRED_REGION="$region"
-          else
-            export AUTOCONNECT=true
-          fi
-
-          # Only generate a config here; IPv6 isolation belongs to the VPN namespace.
-          PIA_CONNECT=false \
-          PIA_PF=false \
-          PIA_DNS=true \
-          VPN_PROTOCOL=wireguard \
-          DISABLE_IPV6=no \
-          MAX_LATENCY=${cfg.maxLatency} \
-          PIA_CONF_PATH=${cfg.confPath} \
-            ./run_setup.sh
-
-          chmod 600 ${cfg.confPath}
-
-          # World-readable so `pia-region` can report state without root.
-          printf '%s\n' "''${region:-auto}" > ${runtimeDir}/region
-          sed -n 's/^Endpoint *= *\([^:]*\).*/\1/p' ${cfg.confPath} > ${runtimeDir}/endpoint
-        '';
-      };
-
-      systemd.timers.pia-wg-gen = lib.mkIf (cfg.refreshTimer != null) {
-        description = "Refresh PIA WireGuard config";
-        wantedBy = [ "timers.target" ];
-        timerConfig = {
-          OnCalendar = cfg.refreshTimer;
-          Persistent = true;
-        };
-      };
-
-      # Fail-closed: namespace won't come up if conf gen fails.
-      systemd.services.${ns} = {
-        requires = [ "pia-wg-gen.service" ];
-        after = [ "pia-wg-gen.service" ];
-      };
-
-      vpnNamespaces.${ns} = {
-        enable = true;
-        wireguardConfigFile = cfg.confPath;
-      };
     }
+
+    (mkTunnel {
+      namespace = ns;
+      serviceName = "pia-wg-gen";
+      stateName = "pia";
+      confPath = cfg.confPath;
+      settings = cfg;
+      restartUnits = confinedUnits;
+      inherit regionFile;
+    })
+
+    (let
+      names = builtins.attrNames cfg.tunnels;
+      # One at a time, after the primary: simultaneous boot-time logins get the account throttled.
+      tunnels = lib.imap0 (i: name: mkTunnel {
+        namespace = name;
+        serviceName = "pia-wg-gen-${name}";
+        stateName = "pia-${name}";
+        confPath = "/var/lib/pia-${name}/pia.conf";
+        settings = cfg.tunnels.${name};
+        inherit (cfg.tunnels.${name}) inUseCheck;
+        startAfter = [ (if i == 0 then "pia-wg-gen.service" else "pia-wg-gen-${builtins.elemAt names (i - 1)}.service") ];
+      }) names;
+    in {
+      systemd.services = lib.mkMerge (map (tunnel: tunnel.systemd.services) tunnels);
+      systemd.timers = lib.mkMerge (map (tunnel: tunnel.systemd.timers) tunnels);
+      vpnNamespaces = lib.mkMerge (map (tunnel: tunnel.vpnNamespaces) tunnels);
+    })
 
     (lib.mkIf cfg.confinedApps.qbittorrent.enable (
       let
@@ -470,12 +657,16 @@ in
               if systemctl is-active --quiet "$unit"; then running="$running $unit"; fi
             done
 
-            # pia.service Requires= won't re-run a RemainAfterExit oneshot that is already
-            # active, so the generator has to be restarted explicitly and first.
-            systemctl restart pia-wg-gen.service
-            systemctl restart ${ns}.service
+            # pia-wg-gen starts these once it succeeds, even if that is a later retry.
+            rm -f ${runtimeDir}/pending-units
+            if [ -n "$running" ]; then printf '%s\n' $running > ${runtimeDir}/pending-units; fi
 
-            for unit in $running; do systemctl start "$unit" || true; done
+            # pia.service Requires= won't re-run a RemainAfterExit oneshot that is already
+            # active, so restart the generator. That only try-restarts ${ns}; start it in case it
+            # had failed. Not after a failed restart: the start would pull the generator in again
+            # at once, skipping its back-off, and its own retry starts ${ns} when it succeeds.
+            systemctl restart pia-wg-gen.service
+            systemctl start ${ns}.service
           '';
         };
 

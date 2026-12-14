@@ -9,6 +9,8 @@
     noctalia.inputs.nixpkgs.follows = "nixpkgs";
     noctalia-greeter.url = "github:noctalia-dev/noctalia-greeter";
     noctalia-greeter.inputs.nixpkgs.follows = "nixpkgs";
+    luciole.url = "github:noctalia-dev/luciole";
+    luciole.inputs.nixpkgs.follows = "nixpkgs";
 
     home-manager.url = "github:nix-community/home-manager";
     home-manager.inputs.nixpkgs.follows = "nixpkgs";
@@ -116,6 +118,31 @@
         (final: _prev: {
           nuvio = final.callPackage ./packages/nuvio { };
         })
+        (final: _prev: {
+          spotify-local-flac = final.callPackage ./packages/spotify-local-flac { };
+        })
+        (final: _prev: {
+          omnipacker = final.callPackage ./packages/omnipacker { };
+        })
+        # Share only ~/WinApps (not $HOME) and ping-sweep the bridge for the guest; drop once upstream has both.
+        (final: _prev: {
+          winapps = inputs.winapps.packages.${final.stdenv.hostPlatform.system}.winapps.overrideAttrs (old: {
+            patches = (old.patches or [ ]) ++ [ ./packages/winapps-dedicated-share.patch ];
+            postPatch = (old.postPatch or "") + ''
+              substituteInPlace bin/winapps --replace-fail \
+                '    ip neigh show | grep -F -- "$VM_MAC" |' \
+                '    if ! ip -4 neigh show | grep -qiF -- "$VM_MAC"; then
+                      local VM_BRIDGE="" HOST_NET=""
+                      VM_BRIDGE=$(virsh domiflist "$VM_NAME" | awk -v mac="$VM_MAC" "tolower(\$5) == tolower(mac) { print \$3 }")
+                      for HOST_NET in $(ip -4 -o addr show dev "''${VM_BRIDGE:-br0}" scope global | awk "{ split(\$4, a, \".\"); print a[1] \".\" a[2] \".\" a[3] }"); do
+                          for i in $(seq 1 254); do ${final.iputils}/bin/ping -c1 -W1 -q "$HOST_NET.$i" &>/dev/null & done
+                      done
+                      wait
+                  fi
+                  ip -4 neigh show | grep -iF -- "$VM_MAC" |'
+            '';
+          });
+        })
         # nixpkgs monado (25.1.0) has no psvr2 driver; drop once one lands with working Sense controllers.
         (final: _prev: {
           monado-psvr2 = final.callPackage ./packages/monado-psvr2 { };
@@ -127,7 +154,7 @@
             patches = (old.patches or [ ]) ++ [ ./packages/xdph-format-table-fd.patch ];
           });
         })
-        # qtmultimedia uses a null pa_context after PulseAudio disconnects, aborting Dolphin's media
+        # qtmultimedia uses a null pa_context after PulseAudio disconnects, aborting Qt apps' media
         # preview. Drop once the null guard lands upstream; still missing in 6.12.0.
         # Not pkgs.qt6: overrideScope drops the `override` that python-packages calls on it.
         (final: prev: {

@@ -44,6 +44,49 @@ Furthermore, install the OpenSSH Server optional feature on Windows to get SFTP 
     - [x] Looking Glass 
   - [x] GPU Passthrough
 - [ ] MacOS KVM
+
+`win11-base-new` is a frozen base: GPU passthrough and evdev, no virtual display or
+Looking Glass. Its disk `win11-base-new-compressed.qcow2` is `chattr +i` and a libvirt
+hook refuses to start it; run `chattr -i` before moving or deleting it. The
+pre-compression disk, NVRAM, TPM state and BitLocker recovery key are in
+`/var/lib/libvirt/images/backups/win11-base-new-20261209T164013Z/`.
+
+`win11-base-new-lg` is a second frozen base, an overlay on the first with Looking Glass
+B7 and its own NVRAM, TPM state, MAC and SSH host keys. Its disk
+`win11-base-new-lg-compressed.qcow2` is also `chattr +i`.
+
+`win11-rblx-ext` and `win11-rblx-2` are writable overlays on `win11-base-new-lg`, each started
+from copies of its NVRAM and TPM state. They share CPU pinning, the dGPU and `/dev/kvmfr0` with
+the other gaming VMs, so run only one at a time; their 8 GiB of hugepages may also need
+`win11-office` shut down.
+
+Each of these VMs has its own host-side PIA tunnel; internet and DNS stop when the
+tunnel is down, IPv6 is disabled, and the guest can only reach the host ports listed in
+its `hostPortRanges`:
+
+| VM | Tunnel | Guest address |
+|---|---|---|
+| `win11-rblx-ext` | `extvpn` | `192.168.16.10` |
+| `win11-rblx-2` | `r2vpn` | `192.168.22.10` |
+| `win11-base-new` | `basevpn` | `192.168.18.10` |
+| `win11-base-new-lg` | `lgvpn` | `192.168.20.10` |
+
+A frozen base's tunnel is only created while it is unfrozen (`frozen = false`) for
+maintenance.
+
+To give another VM its own tunnel, merge this attribute set into its VM file's
+result with `//`. Use an unused subnet pair and a tunnel name of at most seven characters:
+
+```nix
+{
+  vpnNetworks.office = {
+    subnetId = 24;
+    region = "uk";
+  };
+}
+```
+
+This reserves `192.168.24.0/24` for the guest and `192.168.25.0/24` for transit.
      
 ### Development applications
 

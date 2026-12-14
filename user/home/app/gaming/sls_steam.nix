@@ -11,6 +11,11 @@ let
     };
   };
 
+  # Owned and installed through Steam: only the FakeAppIds spoof, no launcher or shortcut.
+  ownedFake = {
+    quickdrive = 5643690;
+  };
+
   titleOf = g: baseNameOf g.dir;
   appIds = lib.mapAttrsToList (_: g: g.appId) games;
 
@@ -18,12 +23,12 @@ let
   # FakeAppIds Spacewar relay cert. Never use on a game with anti-cheat.
   netsock = pkgs.stdenv.mkDerivation {
     pname = "steamnetsock-patch";
-    version = "0-unstable-2026-07-01";
+    version = "0-unstable-2026-11-24";
     src = pkgs.fetchFromGitHub {
       owner = "yesyes0649";
       repo = "steamnetsock-patch";
-      rev = "4cbf251ae5b7884f100f96b833d5ad722b9762d6";
-      hash = "sha256-70/O/4hAfgQG2ZYNarDg2uoDC8R/ofSwM8LfoRLhW2k=";
+      rev = "debc68203bee5bad0f8740a7aefa0e988b951d8d";
+      hash = "sha256-77jQSgMaalItdf50dT1ASTmRUae+K/2D99ASd8Lgwg0=";
     };
     buildPhase = "$CC -O3 -shared -fPIC -o netsock.so steamclient_audit.c -ldl";
     installPhase = "install -Dm755 netsock.so $out/lib/netsock.so";
@@ -195,7 +200,9 @@ let
   slsConfig = {
     # Spacewar (480) so networking reaches Online-Fix peers; don't run two apps under one fake id at once.
     AdditionalApps = appIds;
-    FakeAppIds = lib.listToAttrs (map (id: lib.nameValuePair (toString id) 480) appIds);
+    FakeAppIds = lib.listToAttrs (
+      map (id: lib.nameValuePair (toString id) 480) (appIds ++ lib.attrValues ownedFake)
+    );
 
     API = false;
     AppIds = [ ];

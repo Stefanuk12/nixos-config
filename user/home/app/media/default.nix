@@ -12,6 +12,7 @@
     ./nuvio.nix
     ./obs_studio.nix
     ./spicetify.nix
+    ./spotify_local_flac.nix
     ./spotify_notify.nix
     ./stremio.nix
   ];

@@ -9,26 +9,30 @@
 let
   mkWindowsVM = import ./lib/mkWindowsVM.nix;
 
-  vms = {
-    win11-base     = import ./vms/win11-base.nix     { inherit config pkgs; };
-    win11-rblx     = import ./vms/win11-rblx.nix     { inherit config pkgs; };
-    win11-rblx-ext = import ./vms/win11-rblx-ext.nix { inherit config pkgs; };
-    win11-office   = import ./vms/win11-office.nix   { inherit pkgs; };
-    gaming         = import ./vms/gaming.nix         { inherit config pkgs; };
-  };
+  guests = import ./lib/guests.nix { inherit config pkgs inputs; };
+  vms = guests.windows;
+  osxModules = guests.macOS;
 
-  # Each exports { domain, configPlist, pin?, governor?, active? }.
-  osxKvm = inputs.osx-kvm.lib.mkOsxKvm { inherit pkgs; };
-  osxModules = {
-    osx-kvm      = import ./vms/osx-kvm.nix      { inherit pkgs osxKvm; };
-    osx-kvm-gpu  = import ./vms/osx-kvm-gpu.nix  { inherit pkgs osxKvm; };
-    osx-imessage = import ./vms/osx-imessage.nix { inherit inputs pkgs osxKvm; };
-  };
-
-  mkDomain = domain: active: {
-    definition = inputs.nixvirt.lib.domain.writeXML domain;
-    inherit active;
-  };
+  # Keyed by guests.nix attribute, which is what vpnNetworks.*.vm holds, not by domain name.
+  mkDomain = key: domain: active:
+    let
+      network = lib.findFirst (net: net.vm == key) null
+        (builtins.attrValues config.virtualisation.libvirt.vpnNetworks);
+      definition = if network == null then domain else domain // {
+        devices = domain.devices // {
+          interface = map (nic: builtins.removeAttrs nic [ "source" ] // {
+            type = "bridge";
+            source.bridge = network.bridge;
+          }) domain.devices.interface;
+        };
+      };
+    in {
+      definition = inputs.nixvirt.lib.domain.writeXML definition;
+      inherit active;
+      # NixVirt's default destroys a running domain whose definition changed; unmanaged
+      # ones pick up the new definition at their next boot instead.
+      restart = if active == null then false else null;
+    };
 
   mkCase = { name, active, restore, vmCores, hostCores }: ''
     ${name})
@@ -94,6 +98,9 @@ let
     lib.mapAttrsToList (_: cfg: cfg.name) (lib.filterAttrs (_: cfg: (cfg.cpu.pinTo or [ ]) != [ ]) vms)
     ++ map (m: m.domain.name) (lib.filter (m: m ? pin) (builtins.attrValues osxModules));
 
+  frozenNames = lib.mapAttrsToList (_: cfg: cfg.name)
+    (lib.filterAttrs (_: cfg: cfg.frozen or false) vms);
+
   cpuIsolateHook = lib.getExe (pkgs.writeShellApplication {
     name = "qemu-cpu-isolate";
     runtimeInputs = [ pkgs.systemd ];
@@ -155,9 +162,18 @@ in
   ];
 
   virtualisation.libvirt.enable = true;
+  # A frozen base can't boot, so its tunnel only comes up once it is unfrozen for maintenance;
+  # its subnets stay reserved meanwhile so nothing else takes them.
+  virtualisation.libvirt.vpnNetworks = lib.mkMerge (lib.mapAttrsToList
+    (name: vm: lib.mapAttrs (_: network: network // { vm = name; }) (vm.vpnNetworks or {}))
+    (lib.filterAttrs (_: vm: !(vm.frozen or false)) (vms // osxModules)));
+  virtualisation.libvirt.vpnReservedSubnetIds = lib.concatMap
+    (vm: lib.concatMap (net: [ net.subnetId (net.subnetId + 1) ]) (builtins.attrValues (vm.vpnNetworks or {})))
+    (builtins.attrValues (lib.filterAttrs (_: vm: vm.frozen or false) (vms // osxModules)));
   virtualisation.libvirt.connections."qemu:///system".domains =
-    (lib.mapAttrsToList (_: cfg: mkDomain (mkWindowsVM cfg) false) vms)
-    ++ map (m: mkDomain m.domain (m.active or false)) (builtins.attrValues osxModules);
+    # null, not false: NixVirt destroys a running domain declared inactive whenever nixvirt.service re-runs.
+    (lib.mapAttrsToList (key: cfg: mkDomain key (mkWindowsVM cfg) null) vms)
+    ++ lib.mapAttrsToList (key: m: mkDomain key m.domain (if m.active or false then true else null)) osxModules;
 
   # For inspecting the post-ocvalidate config.plist.
   environment.etc = lib.mapAttrs'
@@ -165,6 +181,17 @@ in
     osxModules;
 
   virtualisation.libvirtd.hooks.qemu = {
+    "00-frozen-base" = lib.mkIf (frozenNames != []) (pkgs.writeShellScript "qemu-frozen-base" ''
+      if [ "$2" != prepare ] || [ "$3" != begin ]; then
+        exit 0
+      fi
+      for frozen in ${lib.escapeShellArgs frozenNames}; do
+        if [ "$1" = "$frozen" ]; then
+          echo "$1 is a frozen base; start a writable overlay instead." >&2
+          exit 1
+        fi
+      done
+    '');
     cpu-isolate = cpuIsolateHook;
     governor = lib.mkIf hasHooks governorHook;
   };

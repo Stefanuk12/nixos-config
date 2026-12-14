@@ -7,6 +7,7 @@
     ./comms/thunderbird.nix
     ./comms/beeper.nix
     ./comms/teams.nix
+    ./comms/telegram.nix
     ./browser/helium.nix
     ./security
     ./utils

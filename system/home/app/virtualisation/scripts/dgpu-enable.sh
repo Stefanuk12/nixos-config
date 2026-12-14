@@ -30,7 +30,8 @@ echo "GPU audio function probed"
 # Only the base driver auto-binds, and boot's nvidia_drm.modeset=1 doesn't apply to a rebind.
 # Without these there's no render node and Wayland/PRIME black-screens.
 sudo modprobe nvidia_uvm
-sudo modprobe nvidia_drm modeset=1
+# fbdev=0: fbcon grabs the nvidia framebuffer and pins nvidia_drm, so dgpu-disable can't unload it.
+sudo modprobe nvidia_drm modeset=1 fbdev=0
 echo "nvidia modeset/DRM stack loaded (dGPU render node ready)"
 
 echo "COMPLETED! (confirm success with hows-my-gpu)"

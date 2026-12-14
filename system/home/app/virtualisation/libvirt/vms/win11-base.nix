@@ -1,5 +1,8 @@
 { config, pkgs }:
 
+let
+  hw = import ../../../../../../hosts/home/hardware-profile.nix;
+in
 import ../lib/mkGamingVM.nix { inherit config pkgs; } {
   name = "win11-base";
   uuid = "cad4ffc1-bd63-4faa-b0af-9f6740589f32";
@@ -9,10 +12,10 @@ import ../lib/mkGamingVM.nix { inherit config pkgs; } {
 
   memory = 16;
 
-  # For when Looking Glass Host isn't on the guest yet. by-id only: eventN shifts across reboots.
-  evdev = [
-    { dev = "/dev/input/by-id/usb-Razer_Razer_BlackWidow_V4_75_-event-kbd"; }
-    { dev = "/dev/input/by-id/usb-Razer_Razer_Viper_V3_Pro-event-mouse";
-      grab = "all"; grabToggle = "ctrl-ctrl"; repeat = true; }
-  ];
+  # For when Looking Glass Host isn't on the guest yet.
+  # Only the device that sees Ctrl+Ctrl may be grab-all: QEMU's toggle carries over to the
+  # devices without grab-all and skips any other grab-all one.
+  evdev = [ { dev = hw.input.keyboard; grab = "all"; grabToggle = "ctrl-ctrl"; repeat = true; } ]
+    ++ map (dev: { inherit dev; repeat = true; }) hw.input.keyboardExtra
+    ++ [ { dev = hw.input.mouse; } ];
 }

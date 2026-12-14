@@ -1,23 +1,7 @@
-{ inputs, pkgs, lib, ... }:
+{ pkgs, lib, ... }:
 
 let
-  # On a bridge `ip neigh` often lacks the guest until the host talks to it, so ping-sweep the
-  # subnet before declaring Windows unreachable.
-  winapps = inputs.winapps.packages.${pkgs.stdenv.hostPlatform.system}.winapps.overrideAttrs (old: {
-    postPatch = (old.postPatch or "") + ''
-      substituteInPlace bin/winapps --replace-fail \
-        '    ip neigh show | grep -F -- "$VM_MAC" |' \
-        '    if ! ip -4 neigh show | grep -qiF -- "$VM_MAC"; then
-        local VM_BRIDGE="" HOST_NET=""
-        VM_BRIDGE=$(virsh domiflist "$VM_NAME" | awk -v mac="$VM_MAC" "tolower(\$5) == tolower(mac) { print \$3 }")
-        for HOST_NET in $(ip -4 -o addr show dev "''${VM_BRIDGE:-br0}" scope global | awk "{ split(\$4, a, \".\"); print a[1] \".\" a[2] \".\" a[3] }"); do
-            for i in $(seq 1 254); do ${pkgs.iputils}/bin/ping -c1 -W1 -q "$HOST_NET.$i" &>/dev/null & done
-        done
-        wait
-    fi
-    ip -4 neigh show | grep -iF -- "$VM_MAC" |'
-    '';
-  });
+  winapps = pkgs.winapps;
 in
 {
   home.packages = [
@@ -26,6 +10,22 @@ in
   ];
 
   xdg.configFile."winapps/winapps.conf".source = ./winapps.conf;
+  xdg.configFile."winapps/askpass" = {
+    executable = true;
+    text = ''
+      #!${pkgs.runtimeShell}
+      f="$HOME/.config/winapps/password"
+      if [ ! -s "$f" ]; then
+        echo "winapps: put the Windows password in $f" >&2
+        ${pkgs.libnotify}/bin/notify-send --icon=dialog-error WinApps "Put the Windows password in $f"
+        exit 1
+      fi
+      exec ${pkgs.coreutils}/bin/cat "$f"
+    '';
+  };
+  home.activation.winappsShare = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    run ${pkgs.coreutils}/bin/install -d -m 700 "$HOME/WinApps"
+  '';
 
   # winapps-setup bakes its store path into the launchers it writes.
   home.activation.winappsLaunchers = lib.hm.dag.entryAfter [ "writeBoundary" ] ''

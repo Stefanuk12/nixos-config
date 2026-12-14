@@ -237,7 +237,7 @@ let
       dev = c.dev or "sd${builtins.elemAt letters (idx + cdromOffset)}";
       bus = "sata";
     };
-  };
+  } // optionalAttrs (c ? boot) { boot.order = c.boot; };
 
   mkHostdev = idx: addr: {
     mode = "subsystem";
