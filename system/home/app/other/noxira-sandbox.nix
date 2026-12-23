@@ -127,6 +127,7 @@ let
 
   sandbox = import ../../../../packages/app-sandbox { inherit lib pkgs; } {
     inherit installer;
+    flatpakDir = cfg.flatpakDir;
     inherit (cfg)
       appName displayName user uid ns innerUser hostname modes sandboxHome
       machineId timezone locale gpu driNodes dmi audio pia
@@ -172,8 +173,18 @@ in
     };
     sandboxHome = lib.mkOption {
       type = lib.types.str;
-      default = "/home/${cfg.user}/.local/share/.rt-data";
+      # Off /home/<user>: the engine can read its own /proc/self/mountinfo (not gated by the
+      # non-dumpable flag), and every bind's root field shows the real host source path, leaking
+      # the username despite the persona. A neutral /var/lib path keeps it out of mountinfo.
+      default = "/var/lib/rt-data";
       description = "Host path used as the sandbox's home directory.";
+    };
+    flatpakDir = lib.mkOption {
+      type = lib.types.str;
+      # Same reason as sandboxHome: off /home/<user> so the flatpak binds don't leak the username in
+      # the engine's mountinfo; dedicated (Sober only) so the host's other flatpaks aren't exposed.
+      default = "/var/lib/rt-flatpak";
+      description = "Host flatpak installation shared read-only into the sandbox.";
     };
     innerUser = lib.mkOption {
       type = lib.types.str;

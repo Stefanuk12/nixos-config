@@ -21,6 +21,7 @@
   waylandDisplay ? "wayland-1",
   innerUser ? "player",                  # persona username the app sees
   sandboxHome ? "/home/${user}/.local/share/${appName}-sandbox",
+  flatpakDir ? null,                     # host flatpak installation to share in; null = the user's
 
   # Persona / spoof values.
   machineId ? "f7c6d0d3ada1e9e2d40477e7a3423224",
@@ -62,6 +63,10 @@
 
 let
   homeDir = "/home/${user}";
+  # The flatpak install shared into the sandbox. Off /home/<user> by default so the engine's own
+  # /proc/self/mountinfo (readable despite the non-dumpable flag) does not leak the real username in
+  # every flatpak bind's source path; a dedicated install also keeps the host's other flatpaks out.
+  flatpakSrc = if flatpakDir != null then flatpakDir else "${homeDir}/.local/share/flatpak";
   innerHome = "/home/${innerUser}";
   runtimeDir = "/run/user/${toString uid}";
 
@@ -176,6 +181,13 @@ let
     root:x:0:
     users:x:100:${innerUser}
     nogroup:x:65534:
+  '';
+
+  # Host /etc/hosts maps 127.0.0.2 to the real hostname, recovering it despite the spoofed UTS name.
+  # Mirror the persona hostname only.
+  fakeHosts = pkgs.writeText "${storePrefix}-hosts" ''
+    127.0.0.1 localhost ${hostname}
+    ::1 localhost ${hostname}
   '';
 
   # /sys/class/dmi/id string files. uuid/serial kept 0400 as on real HW (a world-readable value is
@@ -648,7 +660,11 @@ with open(sys.argv[2], "wb") as f: f.write(dmi_blob)
         fi
         if [ ! -S /run/noxira/broker.sock ]; then
           mkdir -p /run/noxira /run/noxira/snapshot
-          inst=~/.local/share/noxira/instances
+          # Neutral leaf (not "noxira"): the broker mounts each instance at <inst>/profiles/instance-*
+          # and that path is the one bind that shows in the engine's own /proc/self/mountinfo, so the
+          # executor name must not appear in it. The broker takes this as --root; Noxira's main process
+          # reaches instances over the broker socket, so it does not need the legacy path.
+          inst=~/.local/share/rt/instances
           mkdir -p "$inst/share/noxira/profiles"
           if [ ! -f "$inst/bin/noxira-runtime-helper" ] || \
              [ "$nox/share/noxira/VERSION" -nt "$inst/bin/noxira-runtime-helper" ]; then
@@ -836,7 +852,7 @@ with open(sys.argv[2], "wb") as f: f.write(dmi_blob)
       "--tmpfs /home"
       "--bind ${sandboxHome} ${innerHome}"
       # Sober is a user flatpak; its installation is shared read-only, its data stays in the sandbox.
-      "--ro-bind-try ${homeDir}/.local/share/flatpak ${innerHome}/.local/share/flatpak"
+      "--ro-bind-try ${flatpakSrc} ${innerHome}/.local/share/flatpak"
       # Flatpak forwards this directory to the nested app as /run/host/user-fonts.
       "--ro-bind ${fontSet} ${innerHome}/.local/share/fonts"
 
@@ -860,6 +876,7 @@ with open(sys.argv[2], "wb") as f: f.write(dmi_blob)
       "--ro-bind ${machineIdFile} /.host-etc/machine-id"
       "--ro-bind ${fakePasswd} /.host-etc/passwd"
       "--ro-bind ${fakeGroup} /.host-etc/group"
+      "--ro-bind ${fakeHosts} /.host-etc/hosts"
       # Put the netns resolver at the end of resolv.conf's symlink chain (it ends in the store).
       ''--ro-bind-try /etc/netns/${ns}/resolv.conf "$(readlink -f /etc/resolv.conf)"''
       ''--ro-bind ${gaiConf} "$(readlink -f /etc/gai.conf)"''
@@ -896,7 +913,10 @@ with open(sys.argv[2], "wb") as f: f.write(dmi_blob)
   systemConfig = {
     environment.systemPackages = [ launcher ];
 
-    systemd.tmpfiles.rules = [ "d ${sandboxHome} 0700 ${user} users -" ];
+    systemd.tmpfiles.rules = [
+      "d ${sandboxHome} 0700 ${user} users -"
+      "d ${flatpakSrc} 0755 ${user} users -"
+    ];
 
     services.pia-confinement.tunnels.${ns} = {
       region = p'.region;
