@@ -888,6 +888,25 @@ with open(sys.argv[2], "wb") as f: f.write(dmi_blob)
       ''--ro-bind ${nsswitchConf} "$(readlink -f /etc/nsswitch.conf)"''
       "--symlink /.host-etc/nsswitch.conf /etc/nsswitch.conf"
 
+      # buildFHSEnv passes the whole host /etc through at /.host-etc. The persona binds above cover
+      # passwd/group/machine-id/hosts, but the rest still names the real user and a unique, persona-
+      # surviving machine fingerprint to any outer-sandbox process (the engine's flatpak rebinds its
+      # own /etc, so this is an executor-side leak, not one Hyperion sees): the passwd-/group-/shadow-
+      # backups and subuid/subgid carry the username; /etc/ssh holds the host keys (ssh-ed25519 …
+      # root@<hostname>); /etc/nixos the whole config. Mask them. These aren't symlink targets of the
+      # inner FHS /etc and nothing in the sandbox uses them, so masking is side-effect-free (unlike
+      # /.host-etc/static, which the inner /etc dereferences and must stay).
+      "--ro-bind /dev/null /.host-etc/passwd-"
+      "--ro-bind /dev/null /.host-etc/group-"
+      "--ro-bind-try /dev/null /.host-etc/shadow-"
+      "--ro-bind-try /dev/null /.host-etc/subuid"
+      "--ro-bind-try /dev/null /.host-etc/subgid"
+      "--ro-bind-try /dev/null /.host-etc/adjtime"
+      "--tmpfs /.host-etc/ssh"
+      "--tmpfs /.host-etc/nixos"
+      "--tmpfs /.host-etc/NetworkManager"
+      "--tmpfs /.host-etc/wpa_supplicant"
+
       "--tmpfs /root"
       "--tmpfs /mnt"
       "--tmpfs /opt"
