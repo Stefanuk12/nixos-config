@@ -114,6 +114,9 @@
         (final: prev: {
           rbw = final.callPackage ./packages/rbw-webauthn { };
         })
+        (final: _prev: {
+          way-secure = final.callPackage ./packages/way-secure { };
+        })
         # 2.1.354 adds Opus 5.6; drop once nixpkgs claude-code reaches it.
         (final: prev: {
           claude-code = prev.claude-code.override {
