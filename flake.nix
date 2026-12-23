@@ -114,6 +114,12 @@
         (final: prev: {
           rbw = final.callPackage ./packages/rbw-webauthn { };
         })
+        # 2.1.354 adds Opus 5.6; drop once nixpkgs claude-code reaches it.
+        (final: prev: {
+          claude-code = prev.claude-code.override {
+            manifest = final.lib.importJSON ./packages/claude-code/manifest.zst.json;
+          };
+        })
         (final: _prev: {
           thunderbird-simplelogin = final.callPackage ./packages/thunderbird-simplelogin { };
         })

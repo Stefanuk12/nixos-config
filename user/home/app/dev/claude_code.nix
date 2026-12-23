@@ -5,7 +5,7 @@ let
   # Seeded only if absent; delete the file and rebuild to re-apply.
   defaultSettings = {
     theme = "dark";
-    model = "claude-opus-4-8";
+    model = "claude-opus-5-6";
     includeCoAuthoredBy = false;
     # Needs awscli2 and uv from ./aws.nix.
     enabledPlugins."aws-core@claude-plugins-official" = true;
