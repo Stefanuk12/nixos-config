@@ -32,20 +32,25 @@ let
         try: return os.stat(f"/proc/{pid}/ns/pid").st_ino
         except OSError: return None
 
-    def is_descendant_pidns(child_pid, ancestor_ino):
+    def is_strict_descendant_pidns(child_pid, ancestor_ino):
+        # The real engine sits in flatpak's NESTED pid-ns, strictly below the caller's; a decoy the
+        # sandbox spawns directly (comm "Main", a self-made exe ending /app/bin/sober) shares the
+        # caller's ns. Require a strict descendant — reject same-ns — so that spoof isn't selected.
         try:
             fd = os.open(f"/proc/{child_pid}/ns/pid", os.O_RDONLY)
         except OSError:
             return False
         try:
+            if os.fstat(fd).st_ino == ancestor_ino:
+                return False
             for _ in range(40):
-                if os.fstat(fd).st_ino == ancestor_ino:
-                    return True
                 try:
                     parent = fcntl.ioctl(fd, NS_GET_PARENT)
                 except OSError:
                     return False
                 os.close(fd); fd = parent
+                if os.fstat(fd).st_ino == ancestor_ino:
+                    return True
             return False
         finally:
             try: os.close(fd)
@@ -62,7 +67,7 @@ let
                 if not os.readlink(f"{d}/exe").endswith("/app/bin/sober"): continue
             except OSError:
                 continue
-            if is_descendant_pidns(p, peer_ino):
+            if is_strict_descendant_pidns(p, peer_ino):
                 try: n = len(os.listdir(f"{d}/task"))
                 except OSError: n = 0
                 if best is None or n > best[1]: best = (int(p), n)
@@ -79,6 +84,9 @@ let
             try:
                 cred = c.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i"))
                 peer_pid, peer_uid, peer_gid = struct.unpack("3i", cred)
+                if peer_uid != 1000:
+                    print(f"peer pid={peer_pid} uid={peer_uid}: DENY (uid)", flush=True)
+                    c.sendall(b"E"); c.close(); continue
                 try: req = c.recv(256).decode("latin-1").strip()
                 except OSError: req = ""
                 parts = req.split()
@@ -87,34 +95,52 @@ let
                 if gpid is None:
                     print(f"peer pid={peer_pid} uid={peer_uid}: DENY ({err})", flush=True)
                     c.sendall(b"E"); c.close(); continue
-                # "mem" -> the engine's address space (FOLL_FORCE read+write).
-                if op == "mem":
-                    fd = os.open(f"/proc/{gpid}/mem", os.O_RDWR)
-                    c.sendmsg([b"O"], [(socket.SOL_SOCKET, socket.SCM_RIGHTS, array.array("i", [fd]))])
-                    os.close(fd)
-                    print(f"peer pid={peer_pid} uid={peer_uid}: PASS /proc/{gpid}/mem", flush=True)
-                # "fd N" / "readlink N" -> one of the engine's own fds, restricted to the executor's
-                # noxira-* call memfds so the sandbox can't pull arbitrary descriptors out of the game.
-                elif op in ("fd", "readlink") and len(parts) >= 2 and parts[1].isdigit():
-                    n = int(parts[1]); link = f"/proc/{gpid}/fd/{n}"
-                    try: target = os.readlink(link)
-                    except OSError as e:
-                        print(f"peer pid={peer_pid}: DENY {op} {n} ({e})", flush=True)
-                        c.sendall(b"E"); c.close(); continue
-                    if "noxira" not in target:
-                        print(f"peer pid={peer_pid}: DENY {op} {n} (not a noxira fd: {target})", flush=True)
-                        c.sendall(b"E"); c.close(); continue
-                    if op == "readlink":
-                        c.sendall(b"L" + target.encode("latin-1"))
-                        print(f"peer pid={peer_pid} uid={peer_uid}: LINK {link} -> {target}", flush=True)
-                    else:
-                        fd = os.open(link, os.O_RDWR)
+                # Pin the engine via an O_PATH dir fd and re-confirm comm/exe on it, then do every
+                # open relative to that fd. A pid reused between find_game and the open (e.g. by a
+                # root process) can't be substituted: openat on the stale fd fails rather than
+                # resolving the recycled pid.
+                try:
+                    pfd = os.open(f"/proc/{gpid}", os.O_PATH | os.O_DIRECTORY)
+                except OSError:
+                    c.sendall(b"E"); c.close(); continue
+                try:
+                    with os.fdopen(os.open("comm", os.O_RDONLY, dir_fd=pfd)) as f:
+                        ok = f.read().strip() == "Main"
+                    ok = ok and os.readlink("exe", dir_fd=pfd).endswith("/app/bin/sober")
+                    if not ok:
+                        print(f"peer pid={peer_pid}: DENY (pin recheck failed)", flush=True)
+                        c.sendall(b"E"); continue
+                    # "mem" -> the engine's address space (FOLL_FORCE read+write).
+                    if op == "mem":
+                        fd = os.open("mem", os.O_RDWR, dir_fd=pfd)
                         c.sendmsg([b"O"], [(socket.SOL_SOCKET, socket.SCM_RIGHTS, array.array("i", [fd]))])
                         os.close(fd)
-                        print(f"peer pid={peer_pid} uid={peer_uid}: PASS {link} ({target})", flush=True)
-                else:
-                    print(f"peer pid={peer_pid}: DENY bad req {req!r}", flush=True)
-                    c.sendall(b"E")
+                        print(f"peer pid={peer_pid} uid={peer_uid}: PASS /proc/{gpid}/mem", flush=True)
+                    # "fd N" / "readlink N" -> one of the engine's own call memfds. Anchored to
+                    # /memfd: so this can never be coerced into a root O_RDWR open of a real host
+                    # inode; the noxira name keeps it to the executor's own descriptors.
+                    elif op in ("fd", "readlink") and len(parts) >= 2 and parts[1].isdigit():
+                        n = int(parts[1]); rel = f"fd/{n}"
+                        try: target = os.readlink(rel, dir_fd=pfd)
+                        except OSError as e:
+                            print(f"peer pid={peer_pid}: DENY {op} {n} ({e})", flush=True)
+                            c.sendall(b"E"); continue
+                        if not (target.startswith("/memfd:") and "noxira" in target):
+                            print(f"peer pid={peer_pid}: DENY {op} {n} (not a noxira memfd: {target})", flush=True)
+                            c.sendall(b"E"); continue
+                        if op == "readlink":
+                            c.sendall(b"L" + target.encode("latin-1"))
+                            print(f"peer pid={peer_pid} uid={peer_uid}: LINK {rel} -> {target}", flush=True)
+                        else:
+                            fd = os.open(rel, os.O_RDWR, dir_fd=pfd)
+                            c.sendmsg([b"O"], [(socket.SOL_SOCKET, socket.SCM_RIGHTS, array.array("i", [fd]))])
+                            os.close(fd)
+                            print(f"peer pid={peer_pid} uid={peer_uid}: PASS {rel} ({target})", flush=True)
+                    else:
+                        print(f"peer pid={peer_pid}: DENY bad req {req!r}", flush=True)
+                        c.sendall(b"E")
+                finally:
+                    os.close(pfd)
             except Exception as e:
                 print(f"error: {e}", flush=True)
                 try: c.sendall(b"E")
@@ -125,16 +151,23 @@ let
     serve()
   '';
 
+  # Restricted Wayland socket from the graphical session's way-secure service (see noxira.nix):
+  # Hyprland denies screencopy, data-control and virtual keyboard/pointer to clients on it, so the
+  # executor can't screenshot the desktop, read the clipboard, or synthesise input into other
+  # windows. Normal rendering is unaffected, so the UI and the game still work.
+  waylandSecureSocket = "/run/user/${toString cfg.uid}/wayland-noxira";
+
   sandbox = import ../../../../packages/app-sandbox { inherit lib pkgs; } {
     inherit installer;
     flatpakDir = cfg.flatpakDir;
+    waylandHostSocket = waylandSecureSocket;
     inherit (cfg)
       appName displayName user uid ns innerUser hostname modes sandboxHome
       machineId timezone locale gpu driNodes dmi audio pia
       needsFlatpak needsKeyring needsUserSystemd needsBrowser confineVpn
       unshareUser waylandDisplay extraBwrapArgs extraEnvArgs;
-    # Hyperion marks the game process non-dumpable, so its /proc/<pid>/mem is root-owned and
-    # ptrace_scope=0 is not enough; the helper needs CAP_SYS_PTRACE to pass ptrace_may_access.
+    # Hyperion marks the game process non-dumpable, so its /proc/<pid>/mem is root-owned and a
+    # relaxed ptrace_scope would not help; the helper needs CAP_SYS_PTRACE to pass ptrace_may_access.
     # Data reads/writes go through process_vm_readv/writev (no PTRACE_ATTACH, so Hyperion's
     # single-tracer guard never fires); code-page writes go through a root /proc/<pid>/mem fd the
     # fd-passer below hands over. Sober's own bwrap keeps CapEff=0, so Hyperion gains nothing.
@@ -253,6 +286,10 @@ in
     confineVpn = lib.mkOption { type = lib.types.bool; default = true; };
     unshareUser = lib.mkOption {
       type = lib.types.bool;
+      # Kept false: --unshare-user --uid 0 makes the nested flatpak/gnome-keyring abort on
+      # capability drops ("failed dropping capabilities -11"), killing the Sober instance and so
+      # Connect. The CAP_SYS_PTRACE grant is then inert, so injection rides the root fd-passer and
+      # process_vm works via the host-wide ptrace_scope=0 below.
       default = false;
       description = "User-namespace isolation: gives CAP_SYS_PTRACE scoped to the sandbox only.";
     };
@@ -280,12 +317,15 @@ in
   config = lib.mkIf cfg.enable (lib.mkMerge [
     sandbox.systemConfig
     {
-      # Belt-and-braces with the CAP_SYS_PTRACE grant above: keeps same-uid process_vm_readv
-      # working even for dumpable targets without relying on the capability.
-      boot.kernel.sysctl."kernel.yama.ptrace_scope" = lib.mkForce 0;
       # Hyperion uses split-lock instructions for timing-based anti-tamper; the kernel's
       # mitigation throttles each one with a #DB trap, skewing its checks until it kills the game.
       boot.kernel.sysctl."kernel.split_lock_mitigate" = 0;
+
+      # process_vm_readv/writev against same-uid dumpable targets (the connect helper's fallback
+      # path when the fd-passer is down) needs ptrace_may_access to pass without the target being a
+      # descendant. unshareUser is false, so the sandbox's CAP_SYS_PTRACE grant is inert; relax the
+      # host scope instead. The engine itself is reached through the root fd-passer, not this.
+      boot.kernel.sysctl."kernel.yama.ptrace_scope" = lib.mkForce 0;
 
       # This kernel defaults to CONFIG_PROC_MEM_FORCE_PTRACE: /proc/pid/mem writes only get
       # FOLL_FORCE when the writer is actively ptracing the target. The helper can't ptrace Sober
@@ -310,12 +350,27 @@ in
           RuntimeDirectoryMode = "0755";
           Restart = "always";
           RestartSec = 2;
-          # Root for /proc/<pid>/mem; drop everything else it does not need.
+          # Root for /proc/<pid>/mem; drop everything else it does not need. It only needs to
+          # traverse root-owned /proc/<pid> and open /proc/<pid>/mem past ptrace_may_access, so
+          # bound the caps to those three and lock down the rest. (SystemCallFilter/MDWE are left
+          # off deliberately: the input-validation holes are closed above, and a bad filter on this
+          # load-bearing helper would break injection for little gain.)
+          CapabilityBoundingSet = [ "CAP_SYS_PTRACE" "CAP_DAC_OVERRIDE" "CAP_DAC_READ_SEARCH" ];
           ProtectSystem = "strict";
           ProtectHome = true;
           PrivateTmp = true;
+          PrivateNetwork = true;
           NoNewPrivileges = true;
           RestrictAddressFamilies = [ "AF_UNIX" ];
+          RestrictNamespaces = true;
+          RestrictRealtime = true;
+          RestrictSUIDSGID = true;
+          ProtectKernelTunables = true;
+          ProtectKernelModules = true;
+          ProtectControlGroups = true;
+          ProtectClock = true;
+          LockPersonality = true;
+          SystemCallArchitectures = "native";
         };
       };
     }
