@@ -3,6 +3,7 @@
 {
   imports = [
     ./comms/discord.nix
+    ./comms/discord_phoenix.nix
     ./comms/aerc.nix
     ./comms/thunderbird.nix
     ./comms/beeper.nix
