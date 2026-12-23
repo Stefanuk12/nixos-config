@@ -902,6 +902,8 @@ with open(sys.argv[2], "wb") as f: f.write(dmi_blob)
       "--ro-bind-try /dev/null /.host-etc/subuid"
       "--ro-bind-try /dev/null /.host-etc/subgid"
       "--ro-bind-try /dev/null /.host-etc/adjtime"
+      # The NixOS etc-activation manifest lists real paths (incl. ssh/authorized_keys.d/<user>).
+      "--ro-bind /dev/null /.host-etc/.clean"
       "--tmpfs /.host-etc/ssh"
       "--tmpfs /.host-etc/nixos"
       "--tmpfs /.host-etc/NetworkManager"

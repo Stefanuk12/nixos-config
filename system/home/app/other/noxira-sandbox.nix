@@ -28,6 +28,14 @@ let
     SOCK = sys.argv[1]
     NS_GET_PARENT = (0xb7 << 8) | 0x2
 
+    # Callers in the host (init) pid-ns are rejected: the strict-descendant test below authenticates
+    # the engine, not the caller, and every sandbox engine descends from init, so without this any
+    # host uid-1000 process could ask for the engine's mem fd. The legitimate caller runs inside the
+    # sandbox's own unshared pid-ns (never init); an attacker who unshares to dodge this check lands
+    # in a sibling ns that isn't on the engine's parent chain, so find_game then denies it.
+    try: INIT_PIDNS_INO = os.stat("/proc/1/ns/pid").st_ino
+    except OSError: INIT_PIDNS_INO = None
+
     def pidns_ino(pid):
         try: return os.stat(f"/proc/{pid}/ns/pid").st_ino
         except OSError: return None
@@ -86,6 +94,10 @@ let
                 peer_pid, peer_uid, peer_gid = struct.unpack("3i", cred)
                 if peer_uid != 1000:
                     print(f"peer pid={peer_pid} uid={peer_uid}: DENY (uid)", flush=True)
+                    c.sendall(b"E"); c.close(); continue
+                peer_pidns = pidns_ino(peer_pid)
+                if INIT_PIDNS_INO is None or peer_pidns is None or peer_pidns == INIT_PIDNS_INO:
+                    print(f"peer pid={peer_pid}: DENY (caller in host pidns)", flush=True)
                     c.sendall(b"E"); c.close(); continue
                 try: req = c.recv(256).decode("latin-1").strip()
                 except OSError: req = ""
