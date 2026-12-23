@@ -18,7 +18,8 @@
   uid ? 1000,
   ns ? appName,                          # PIA netns + bridge name
   hostname ? "localhost",                # UTS hostname the app sees
-  waylandDisplay ? "wayland-1",
+  waylandDisplay ? "wayland-1",          # socket name the app sees inside, at $XDG_RUNTIME_DIR
+  waylandHostSocket ? null,              # host socket to expose as that; null = the real one
   innerUser ? "player",                  # persona username the app sees
   sandboxHome ? "/home/${user}/.local/share/${appName}-sandbox",
   flatpakDir ? null,                     # host flatpak installation to share in; null = the user's
@@ -69,6 +70,7 @@ let
   flatpakSrc = if flatpakDir != null then flatpakDir else "${homeDir}/.local/share/flatpak";
   innerHome = "/home/${innerUser}";
   runtimeDir = "/run/user/${toString uid}";
+  waylandSrc = if waylandHostSocket != null then waylandHostSocket else "${runtimeDir}/${waylandDisplay}";
 
   dmiDefaults = {
     biosVendor = "American Megatrends International, LLC.";
@@ -861,7 +863,7 @@ with open(sys.argv[2], "wb") as f: f.write(dmi_blob)
       "--ro-bind-try /run/opengl-driver-32 /run/opengl-driver-32"
       "--dir ${runtimeDir}"
       "--chmod 0700 ${runtimeDir}"
-      "--bind ${runtimeDir}/${waylandDisplay} ${runtimeDir}/${waylandDisplay}"
+      "--bind ${waylandSrc} ${runtimeDir}/${waylandDisplay}"
     ]
     # Host pulse socket bound off the default path; the nested PipeWire serves pulse/native and
     # tunnels here, so even pulse sink/source descriptions (the real DAC/EQ/mic/OBS/GPU-HDMI names)
