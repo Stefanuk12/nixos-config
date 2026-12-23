@@ -154,8 +154,10 @@ let
   # Restricted Wayland socket from the graphical session's way-secure service (see noxira.nix):
   # Hyprland denies screencopy, data-control and virtual keyboard/pointer to clients on it, so the
   # executor can't screenshot the desktop, read the clipboard, or synthesise input into other
-  # windows. Normal rendering is unaffected, so the UI and the game still work.
-  waylandSecureSocket = "/run/user/${toString cfg.uid}/wayland-noxira";
+  # windows. Normal rendering is unaffected, so the UI and the game still work. Named wayland-2 (a
+  # plausible second compositor socket), not wayland-noxira, so the executor's name stays out of the
+  # engine's /proc/self/mountinfo, where the socket's source path is visible.
+  waylandSecureSocket = "/run/user/${toString cfg.uid}/wayland-2";
 
   sandbox = import ../../../../packages/app-sandbox { inherit lib pkgs; } {
     inherit installer;
