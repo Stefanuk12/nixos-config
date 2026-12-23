@@ -23,6 +23,9 @@ in
     # Games inherit the FHS env, so no per-appid launch options are needed.
     package = pkgs.steam.override {
       extraProfile = gpuEnv.preferDgpu;
+      # Accelerated web views do a GPU readback per overlay frame, which crawls while a game is running.
+      # Remove once ValveSoftware/steam-for-linux#13513 is fixed.
+      extraArgs = "-cef-disable-gpu";
       extraEnv.LD_AUDIT = "${sls}/library-inject.so:${sls}/SLSsteam.so";
     };
 
