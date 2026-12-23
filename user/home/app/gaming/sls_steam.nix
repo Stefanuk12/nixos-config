@@ -11,9 +11,12 @@ let
     };
   };
 
-  # Owned and installed through Steam: only the FakeAppIds spoof, no launcher or shortcut.
+  # Only the FakeAppIds spoof, no launcher or shortcut. Online-Fix's SteamFix registers its
+  # RealAppId with Steam, so a hand-made Online-Fix shortcut needs its entry here too.
   ownedFake = {
     quickdrive = 5643690;
+    potato-please = 5266240;
+    meltdown-crew = 4824220;
   };
 
   titleOf = g: baseNameOf g.dir;
