@@ -2,7 +2,7 @@
 
 {
   imports = [
-    ./ydotool.nix
+    ./crossmacro.nix
     ./gpu_screen_recorder.nix
     ./kde_connect.nix
     ./nix_ld.nix
