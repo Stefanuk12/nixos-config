@@ -876,7 +876,9 @@ with open(sys.argv[2], "wb") as f: f.write(dmi_blob)
       "--ro-bind ${machineIdFile} /.host-etc/machine-id"
       "--ro-bind ${fakePasswd} /.host-etc/passwd"
       "--ro-bind ${fakeGroup} /.host-etc/group"
-      "--ro-bind ${fakeHosts} /.host-etc/hosts"
+      # /etc/hosts is a symlink chain ending in the store (unlike passwd/group), so bwrap can't
+      # mount on /.host-etc/hosts; bind over the resolved target the way resolv.conf does.
+      ''--ro-bind ${fakeHosts} "$(readlink -f /etc/hosts)"''
       # Put the netns resolver at the end of resolv.conf's symlink chain (it ends in the store).
       ''--ro-bind-try /etc/netns/${ns}/resolv.conf "$(readlink -f /etc/resolv.conf)"''
       ''--ro-bind ${gaiConf} "$(readlink -f /etc/gai.conf)"''
