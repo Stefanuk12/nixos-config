@@ -245,7 +245,10 @@ in
     grim
   ];
 
-  xdg.userDirs.setSessionVariables = true;
+  xdg.userDirs = {
+    enable = true;
+    setSessionVariables = true;
+  };
 
   # gpu-session-mode comes from the dGPU attached/detached logins (system/home/wm/gpu_session.nix).
   # Attached holds the 5080 until logout; detached never opens it; unset (plain uwsm) is iGPU-first
