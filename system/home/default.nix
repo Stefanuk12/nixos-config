@@ -15,5 +15,6 @@
     ./swap.nix
     ./thunderbolt.nix
     ./samba.nix
+    ./ollama.nix
   ];
 }
