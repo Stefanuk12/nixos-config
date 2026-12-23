@@ -5,11 +5,11 @@
 }:
 let
   pname = "nuvio";
-  version = "0.1.27-alpha";
+  version = "0.1.44-beta";
 
   src = fetchurl {
     url = "https://github.com/NuvioMedia/NuvioDesktop/releases/download/${version}/Nuvio-Linux-x86_64-${version}.AppImage";
-    hash = "sha256-IcgnAGXs6MNoJ++cR2WhkqFFY3yVDx/UGOTzr3VjLKI=";
+    hash = "sha256-QtOR8I52oMWPpweKXPr+OeBuDkADDfERFV7roxppCAk=";
   };
 
   contents = appimageTools.extract { inherit pname version src; };
