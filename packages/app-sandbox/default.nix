@@ -652,7 +652,8 @@ with open(sys.argv[2], "wb") as f: f.write(dmi_blob)
         # just refresh it. Comparing against ${helperShim} covers the rebuild case the marker check misses.
         nox=~/.local/opt/noxira/current
         hlp="$nox/bin/noxira-runtime-helper"
-        if [ -e "$hlp" ]; then
+        install_helper_shim() {
+          [ -e "$hlp" ] || return 0
           if ! head -c 200 "$hlp" 2>/dev/null | grep -q NOXIRA_PID_SHIM; then
             mv -f "$hlp" "$hlp.real"
             cp -f ${helperShim} "$hlp"
@@ -661,7 +662,11 @@ with open(sys.argv[2], "wb") as f: f.write(dmi_blob)
             cp -f ${helperShim} "$hlp"
             chmod +x "$hlp"
           fi
-        fi
+        }
+        install_helper_shim
+        # Noxira self-updates the helper mid-session, dropping a raw ELF over the shim and silently
+        # breaking Connect (the install above only runs at startup). Poll so a self-update re-shims.
+        ( while :; do sleep 5; install_helper_shim; done ) &
         if [ ! -S /run/noxira/broker.sock ]; then
           mkdir -p /run/noxira /run/noxira/snapshot
           # Neutral leaf (not "noxira"): the broker mounts each instance at <inst>/profiles/instance-*
