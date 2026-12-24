@@ -49,10 +49,10 @@
     };
     Install.WantedBy = [ "graphical-session.target" ];
     Service = {
-      RuntimeDirectory = "noxira-wl";
+      RuntimeDirectory = "wl";
       Environment = [
         "WAYLAND_DISPLAY=%t/wayland-2"
-        "XDG_RUNTIME_DIR=%t/noxira-wl"
+        "XDG_RUNTIME_DIR=%t/wl"
       ];
       ExecStart = "${lib.getExe pkgs.wl-output-scrub}";
       Restart = "on-failure";

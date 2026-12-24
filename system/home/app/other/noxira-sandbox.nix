@@ -185,10 +185,10 @@ let
   # of the way-secure security-context socket (Hyprland denies screencopy, data-control and virtual
   # keyboard/pointer to clients on it, so the executor can't screenshot the desktop, read the
   # clipboard, or synthesise input into other windows). Normal rendering is unaffected. The scrub
-  # proxy's socket lives in a dedicated runtime dir, so its generic wayland-1 name (not wayland-noxira)
-  # keeps the executor's name out of the engine's /proc/self/mountinfo where the source path is visible.
+  # proxy's socket lives in a dedicated runtime dir whose generic name (not noxira-wl) keeps the
+  # executor's name out of the engine's /proc/self/mountinfo, where the bind source path is visible.
   # wl-proxy's acceptor numbers from 1, so in an otherwise-empty dir it deterministically picks wayland-1.
-  waylandSecureSocket = "/run/user/${toString cfg.uid}/noxira-wl/wayland-1";
+  waylandSecureSocket = "/run/user/${toString cfg.uid}/wl/wayland-1";
 
   sandbox = import ../../../../packages/app-sandbox { inherit lib pkgs; } {
     inherit installer;

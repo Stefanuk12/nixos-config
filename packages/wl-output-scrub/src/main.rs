@@ -47,6 +47,18 @@ fn main() {
             exit(1);
         }
     };
+    // The sandbox bind-mounts this socket by a name fixed at build time, so the
+    // acceptor must land on it. In a fresh RuntimeDirectory it always does
+    // (wl-proxy numbers from wayland-1), but assert rather than silently expose
+    // a socket nothing is wired to.
+    let expected = "wayland-1";
+    if server.display() != expected {
+        eprintln!(
+            "wl-output-scrub: acceptor bound {} but the sandbox expects {expected}",
+            server.display()
+        );
+        exit(1);
+    }
     log::info!("wl-output-scrub listening on {}", server.display());
     let err = server.run(|| DisplayHandler);
     eprintln!("wl-output-scrub: server terminated: {err}");
