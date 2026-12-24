@@ -116,6 +116,7 @@
         })
         (final: _prev: {
           way-secure = final.callPackage ./packages/way-secure { };
+          wl-output-scrub = final.callPackage ./packages/wl-output-scrub { };
         })
         # 2.1.354 adds Opus 5.6; drop once nixpkgs claude-code reaches it.
         (final: prev: {
