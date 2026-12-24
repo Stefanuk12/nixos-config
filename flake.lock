@@ -944,11 +944,11 @@
     },
     "private": {
       "locked": {
-        "lastModified": 1796852918,
-        "narHash": "sha256-vI9Naong6YihKy81TAK8f8l6t7V14hdKbtUMbU1pPTw=",
+        "lastModified": 1798079146,
+        "narHash": "sha256-aZxtD9mNDVil3AF1nSd3TC6pESdsKLKThNCv1+SAZDo=",
         "ref": "refs/heads/main",
-        "rev": "02327494c9464aaad13c7921933cd9d103c98822",
-        "revCount": 3,
+        "rev": "d8955c79ab5505d409a2d65a76902273d36b05ef",
+        "revCount": 4,
         "type": "git",
         "url": "ssh://git@github.com/Stefanuk12/private-nixos-config"
       },
