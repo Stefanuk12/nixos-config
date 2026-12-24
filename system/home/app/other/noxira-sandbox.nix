@@ -4,10 +4,27 @@
 # kernel and GPU driver, so a kernel/driver exploit escapes and GPU model/UUID stay readable.
 # `noxira-sandbox` installs on first run then launches; `noxira-sandbox check` logs what leaks
 # (journalctl -u noxira-sandbox@check). All persona/behaviour knobs are options below.
-{ config, lib, pkgs, ... }:
+{ config, lib, pkgs, inputs, ... }:
 
 let
   cfg = config.services.noxira-sandbox;
+
+  # Per-install persona (machine-id + DMI serials/UUID) from the private input, so these are unique
+  # to this machine rather than the public repo's shared constants. Falls back to the old constants
+  # until the private file lands in the locked input (push private, then `nix flake update private`).
+  personaFile = inputs.private + "/system/home/app/other/noxira-persona.nix";
+  persona =
+    if builtins.pathExists personaFile then
+      import personaFile
+    else
+      {
+        machineId = "f7c6d0d3ada1e9e2d40477e7a3423224";
+        dmi = {
+          productSerial = "EA6FA0CA9419";
+          boardSerial = "FD23A6026B7A41";
+          productUuid = "2222bc49-7aef-4373-9f32-17da27cdab84";
+        };
+      };
 
   installer = pkgs.fetchurl {
     url = "https://gitlab.com/Noxira-team/Noxira/-/raw/main/install.sh";
@@ -250,7 +267,7 @@ in
 
     machineId = lib.mkOption {
       type = lib.types.str;
-      default = "f7c6d0d3ada1e9e2d40477e7a3423224";
+      default = persona.machineId;
     };
     timezone = lib.mkOption {
       type = lib.types.str;
@@ -279,7 +296,7 @@ in
 
     dmi = lib.mkOption {
       type = lib.types.attrsOf lib.types.str;
-      default = { };
+      default = persona.dmi;
       description = "Overrides for DMI/SMBIOS persona fields (see dmiDefaults in the builder).";
     };
     audio = lib.mkOption {
