@@ -571,12 +571,14 @@ with open(sys.argv[2], "wb") as f: f.write(dmi_blob)
         ;;
       # Like app, but trace the main Noxira process to debug instance-prep failures.
       # NOXIRA_TRACE_MANAGER also traces the user manager, so the instance-manager it spawns (whose
-      # output journald would otherwise swallow) lands in strace-usermgr.log.
+      # output journald would otherwise swallow) lands in /tmp/strace-usermgr.log. Trace outputs go to
+      # the sandbox's own /tmp, never innerHome: the engine's flatpak gets a private /tmp but shares
+      # HOME, and these dumps embed the real host paths that would otherwise leak to Hyperion.
       app-strace)
         export NOXIRA_USER_MANAGER=1 NOXIRA_TRACE_MANAGER=1
         exec ${bus} "$0" with-keyring strace -f -tt -y -s 300 \
           -e trace=network,process,file,ioctl \
-          -o ${innerHome}/strace-noxira-main.log \
+          -o /tmp/strace-noxira-main.log \
           ~/.local/opt/noxira/current/noxira
         ;;
       # Noxira seeds each account from Sober's own data; run Sober here once so it sets that up
@@ -636,7 +638,7 @@ with open(sys.argv[2], "wb") as f: f.write(dmi_blob)
           # session minimal — none of the host/FHS user services get pulled in.
           mgr="${pkgs.systemd}/lib/systemd/systemd --user"
           if [ "''${NOXIRA_TRACE_MANAGER:-}" = 1 ]; then
-            mgr="strace -f -tt -y -s 200 -e trace=process,network,file -o ${innerHome}/strace-usermgr.log $mgr"
+            mgr="strace -f -tt -y -s 200 -e trace=process,network,file -o /tmp/strace-usermgr.log $mgr"
           fi
           SYSTEMD_UNIT_PATH=${pkgs.systemd}/example/systemd/user $mgr &
           for _ in $(seq 1 50); do
