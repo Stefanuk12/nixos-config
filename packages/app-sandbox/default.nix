@@ -844,7 +844,13 @@ with open(sys.argv[2], "wb") as f: f.write(dmi_blob)
       "--ro-bind /sys/devices/system/cpu /sys/devices/system/cpu"
       # Flatpak reads /sys/module/nvidia/version to pick the matching GL runtime. Metadata only.
       "--ro-bind-try /sys/module/nvidia /sys/module/nvidia"
-      ''--ro-bind "$(readlink -f /sys/bus/pci/devices/${gpu})" "$(readlink -f /sys/bus/pci/devices/${gpu})"''
+      # Bind the GPU's sysfs attribute files but SKIP its symlinks: firmware_node (host ACPI
+      # namespace path), iommu/iommu_group (host IOMMU topology) and consumer/driver/subsystem leak
+      # host firmware/topology strings that Hyperion can readlink. They already dangle in the jail
+      # (their targets aren't bound) so nothing ever follows them; enumeration needs only the
+      # attribute files (vendor/device/subsystem_*/class/revision/config/uevent/...). The bare $()
+      # is emitted into bwrap's cmd=() array unquoted, so it word-splits into one --ro-bind per file.
+      ''$(g="$(readlink -f /sys/bus/pci/devices/${gpu})"; for e in "$g"/*; do [ -L "$e" ] || printf -- "--ro-bind %s %s " "$e" "$e"; done)''
       "--ro-bind ${dmiId} /sys/devices/virtual/dmi/id"
       "--symlink ../../devices/virtual/dmi/id /sys/class/dmi/id"
       # systemd --user needs a writable cgroup2; bind the service's own Delegate=yes leaf (resolved
