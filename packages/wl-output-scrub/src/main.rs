@@ -1,18 +1,17 @@
-//! A transparent Wayland proxy that scrubs monitor identity out of wl_output
-//! events before they reach the client.
+//! A transparent Wayland proxy that scrubs monitor identity before it reaches
+//! the client.
 //!
-//! wl_output's `geometry` event carries the panel make and model, and the v4
-//! `description` event embeds vendor + model + the EDID serial number (e.g.
-//! "Samsung Electric Company Odyssey G95NC HNTL800011 (HDMI-A-1)"). The same
-//! identity reappears in xdg-output's `zxdg_output_v1.description`, so that is
-//! blanked too. Those are a stable hardware fingerprint that would otherwise
-//! reach the sandboxed engine and its anti-cheat. Every other event, request
-//! and protocol is forwarded verbatim, so rendering, scale, refresh rate and
-//! the non-identifying connector name (`name`, e.g. "HDMI-A-1") are unaffected.
+//! The panel make/model and EDID serial (e.g. "Samsung Electric Company Odyssey
+//! G95NC HNTL800011 (HDMI-A-1)") are a stable hardware fingerprint that would
+//! otherwise reach the sandboxed engine and its anti-cheat. They ride three
+//! events, all blanked here: wl_output `geometry` (make/model), wl_output v4
+//! `description`, and xdg-output `zxdg_output_v1.description`. Everything else
+//! is forwarded verbatim, so rendering, scale, refresh rate and the
+//! non-identifying connector `name` (e.g. "HDMI-A-1") are unaffected.
 //!
-//! The proxy connects upstream to the compositor named by WAYLAND_DISPLAY and
-//! accepts clients on a wayland-N socket in XDG_RUNTIME_DIR, so it chains in
-//! front of the sandbox's existing security-context socket.
+//! Upstream is the compositor named by WAYLAND_DISPLAY; clients are accepted on
+//! a wayland-N socket in XDG_RUNTIME_DIR, chaining in front of the sandbox's
+//! security-context socket.
 
 use {
     log::LevelFilter,
@@ -47,10 +46,9 @@ fn main() {
             exit(1);
         }
     };
-    // The sandbox bind-mounts this socket by a name fixed at build time, so the
-    // acceptor must land on it. In a fresh RuntimeDirectory it always does
-    // (wl-proxy numbers from wayland-1), but assert rather than silently expose
-    // a socket nothing is wired to.
+    // The sandbox bind-mounts this socket by a build-time name. wl-proxy numbers
+    // from wayland-1 in a fresh dir, so assert rather than silently bind a socket
+    // nothing is wired to.
     let expected = "wayland-1";
     if server.display() != expected {
         eprintln!(

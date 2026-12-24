@@ -181,13 +181,10 @@ let
   '';
 
   # Wayland socket the engine connects to, fronted by two graphical-session proxies (see noxira.nix):
-  # the wl_output scrub proxy (strips the monitor make/model/EDID-serial fingerprint) chains in front
-  # of the way-secure security-context socket (Hyprland denies screencopy, data-control and virtual
-  # keyboard/pointer to clients on it, so the executor can't screenshot the desktop, read the
-  # clipboard, or synthesise input into other windows). Normal rendering is unaffected. The scrub
-  # proxy's socket lives in a dedicated runtime dir whose generic name (not noxira-wl) keeps the
-  # executor's name out of the engine's /proc/self/mountinfo, where the bind source path is visible.
-  # wl-proxy's acceptor numbers from 1, so in an otherwise-empty dir it deterministically picks wayland-1.
+  # the wl_output scrub proxy in front of the way-secure security-context socket, on which Hyprland
+  # denies screencopy, data-control and virtual keyboard/pointer, so the executor can't screenshot the
+  # desktop, read the clipboard, or synthesise input into other windows. The runtime dir name is
+  # generic (not noxira-wl) to keep the executor's name out of the engine's /proc/self/mountinfo.
   waylandSecureSocket = "/run/user/${toString cfg.uid}/wl/wayland-1";
 
   sandbox = import ../../../../packages/app-sandbox { inherit lib pkgs; } {
